@@ -3,9 +3,13 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PriceChart from '@/components/PriceChart.vue'
+import SwingSignal from '@/components/SwingSignal.vue'
 import { holidayCalendars, tradingHours } from '@/config/exchange'
+import { computeIndicators } from '@/core/indicators/indicators'
 import { getDataStatus } from '@/core/market/dataStatus'
+import { getSwingSignal } from '@/core/strategies/swing'
 import { useMarketStore } from '@/stores/market'
+import { useSettingsStore } from '@/stores/settings'
 import {
   formatDate,
   formatDateTime,
@@ -19,6 +23,7 @@ const { code } = defineProps<{ code: string }>()
 
 const market = useMarketStore()
 const { data, error, isLoading } = storeToRefs(market)
+const { settings } = storeToRefs(useSettingsStore())
 
 const lastCandle = computed(() => data.value?.candles.at(-1))
 const change = computed(() => {
@@ -51,8 +56,15 @@ const status = computed(() => {
       label: 'Data basi',
       detail: `terakhir ${date}, belum memuat penutupan hari bursa terbaru`,
     },
-  }[getDataStatus(data.value, now.value)]
+  }[getDataStatus(data.value, now.value, settings.value.general.maxDelayMinutes)]
 })
+
+const indicators = computed(() =>
+  data.value ? computeIndicators(data.value.candles, settings.value.swing) : [],
+)
+const swingSignal = computed(
+  () => data.value && getSwingSignal(data.value, indicators.value, settings.value, now.value),
+)
 const isCalendarVerified = [tradingHours, ...holidayCalendars].every(({ verified }) => verified)
 
 watch(
@@ -93,9 +105,22 @@ watch(
       {{ error }} Angka di halaman ini masih dari pengambilan sebelumnya.
     </p>
 
-    <section class="mt-8" aria-labelledby="chart-title">
+    <SwingSignal
+      v-if="swingSignal"
+      class="mt-10"
+      :signal="swingSignal"
+      :settings="settings"
+      :candle-count="data.candles.length"
+    />
+
+    <section class="mt-10" aria-labelledby="chart-title">
       <h2 id="chart-title" class="mb-3 text-lg font-bold">Harga harian</h2>
-      <PriceChart :candles="data.candles" />
+      <PriceChart
+        :candles="data.candles"
+        :indicators="indicators"
+        :ema-fast-period="settings.swing.emaFast"
+        :ema-slow-period="settings.swing.emaSlow"
+      />
     </section>
 
     <details class="mt-6 border-y border-line">

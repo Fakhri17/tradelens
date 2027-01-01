@@ -2,8 +2,12 @@
 import { ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import { useSettingsStore } from '@/stores/settings'
+
 const router = useRouter()
 const code = ref('')
+
+useSettingsStore().load()
 
 async function openStock() {
   await router.push({ name: 'stock', params: { kode: code.value.toUpperCase() } })
@@ -17,12 +21,20 @@ async function openStock() {
       <div
         class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 py-4"
       >
-        <RouterLink
-          to="/"
-          class="flex min-h-11 items-center text-xl font-bold text-accent hover:underline active:text-accent-strong"
-        >
-          TradeLens
-        </RouterLink>
+        <nav class="flex items-center gap-x-6" aria-label="Utama">
+          <RouterLink
+            to="/"
+            class="flex min-h-11 items-center text-xl font-bold text-accent hover:underline active:text-accent-strong"
+          >
+            TradeLens
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'settings' }"
+            class="flex min-h-11 items-center hover:underline active:text-accent aria-[current=page]:font-semibold aria-[current=page]:underline"
+          >
+            Pengaturan
+          </RouterLink>
+        </nav>
         <form class="flex items-end gap-2" @submit.prevent="openStock">
           <div>
             <label for="stock-code" class="block text-sm text-muted">Kode saham, 4 huruf</label>

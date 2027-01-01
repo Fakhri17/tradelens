@@ -11,16 +11,22 @@ const router = createRouter({
       props: ({ params }) => ({ code: String(params.kode).toUpperCase() }),
     },
     {
+      path: '/pengaturan',
+      name: 'settings',
+      component: () => import('@/views/SettingsView.vue'),
+      meta: { title: 'Pengaturan' },
+    },
+    {
       path: '/:path(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),
+      meta: { title: 'Halaman tidak ditemukan' },
     },
   ],
 })
 
-router.afterEach((to) => {
-  const page =
-    to.name === 'stock' ? String(to.params.kode).toUpperCase() : 'Halaman tidak ditemukan'
+router.afterEach(({ params, meta }) => {
+  const page = meta.title ?? String(params.kode).toUpperCase()
   document.title = `${page} | TradeLens`
 })
 

@@ -2,6 +2,7 @@ const LOCALE = 'id-ID'
 const TIME_ZONE = 'Asia/Jakarta'
 
 const number = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 })
+const ratio = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 })
 const compact = new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 })
 const rupiah = new Intl.NumberFormat(LOCALE, {
   style: 'currency',
@@ -9,6 +10,12 @@ const rupiah = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 })
+const words = new Intl.NumberFormat(LOCALE, {
+  notation: 'compact',
+  compactDisplay: 'long',
+  maximumFractionDigits: 1,
+})
+const percent = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 })
 const signedNumber = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 2,
   signDisplay: 'exceptZero',
@@ -27,8 +34,11 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
 })
 
 export const formatNumber = (value: number) => number.format(value)
+export const formatRatio = (value: number) => ratio.format(value)
 export const formatCompact = (value: number) => compact.format(value)
 export const formatRupiah = (value: number) => rupiah.format(value)
+export const formatRupiahWords = (value: number) => `Rp ${words.format(value)}`
+export const formatPercent = (ratio: number) => percent.format(ratio)
 export const formatSignedNumber = (value: number) => signedNumber.format(value)
 export const formatSignedPercent = (ratio: number) => signedPercent.format(ratio)
 export const formatDate = (isoDate: string) => date.format(new Date(isoDate))

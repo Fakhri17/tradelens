@@ -35,7 +35,7 @@ describe('getDataStatus', () => {
     ['long after opening without new trades', '2027-01-04T09:20', 'delayed'],
     ['once the next trading day has settled', '2027-01-04T16:45', 'stale'],
   ])('rates the last close %s', (_, now, expected) => {
-    expect(getDataStatus(closedWednesday, at(now))).toBe(expected)
+    expect(getDataStatus(closedWednesday, at(now), 15)).toBe(expected)
   })
 
   it.each([
@@ -48,14 +48,19 @@ describe('getDataStatus', () => {
     ['2027-01-04T16:01', '2027-01-04T16:30', 'provisional'],
   ])('with trades until %s, at %s is %s', (marketTime, now, expected) => {
     const data = snapshot(marketTime.slice(0, 10), marketTime, provisional)
-    expect(getDataStatus(data, at(now))).toBe(expected)
+    expect(getDataStatus(data, at(now), 15)).toBe(expected)
   })
 
   it('treats a mid-session snapshot as stale once that session has settled', () => {
     const data = snapshot('2027-01-04', '2027-01-04T11:00', provisional)
-    expect(getDataStatus(data, at('2027-01-04T16:45'))).toBe('stale')
-    expect(getDataStatus(data, at('2027-01-05T10:00'))).toBe('stale')
+    expect(getDataStatus(data, at('2027-01-04T16:45'), 15)).toBe('stale')
+    expect(getDataStatus(data, at('2027-01-05T10:00'), 15)).toBe('stale')
   })
+})
+
+it('applies the configured delay limit', () => {
+  const data = snapshot('2027-01-04', '2027-01-04T10:00', provisional)
+  expect(getDataStatus(data, at('2027-01-04T10:06'), 5)).toBe('delayed')
 })
 
 describe('isCacheFresh', () => {

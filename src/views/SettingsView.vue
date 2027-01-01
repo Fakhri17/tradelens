@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+
+import { defaultSettings, settingsSchema, type Settings } from '@/schemas/settings'
+import { useSettingsStore } from '@/stores/settings'
+
+const sections = [
+  {
+    key: 'general',
+    title: 'Filter umum',
+    fields: [
+      {
+        key: 'minAverageValueBillion',
+        label: 'Nilai transaksi harian minimal, dalam miliar rupiah',
+        hint: 'Saham yang lebih sepi dari ini dianggap sulit dijual kembali.',
+      },
+      {
+        key: 'maxDelayMinutes',
+        label: 'Batas keterlambatan data, dalam menit',
+        hint: 'Saat bursa buka, data yang lebih lambat dari ini diberi label tertunda.',
+      },
+    ],
+  },
+  {
+    key: 'swing',
+    title: 'Swing',
+    fields: [
+      {
+        key: 'emaFast',
+        label: 'Periode EMA cepat',
+        hint: 'Rata-rata harga jangka pendek, dalam hari bursa.',
+      },
+      {
+        key: 'emaSlow',
+        label: 'Periode EMA lambat',
+        hint: 'Rata-rata harga jangka panjang. Sinyal butuh data minimal tiga kali periode ini.',
+      },
+      {
+        key: 'rsiPeriod',
+        label: 'Periode RSI',
+        hint: 'RSI mengukur kuat lemahnya kenaikan harga, dari 0 sampai 100.',
+      },
+      {
+        key: 'rsiLevel',
+        label: 'Level RSI',
+        hint: 'Syarat lolos saat RSI naik melewati angka ini.',
+      },
+      {
+        key: 'volumePeriod',
+        label: 'Periode rata-rata volume dan nilai transaksi',
+        hint: 'Jumlah hari bursa yang dirata-rata.',
+      },
+      {
+        key: 'volumeMultiplier',
+        label: 'Pengali volume',
+        hint: 'Volume hari itu harus lebih dari rata-rata dikali angka ini.',
+      },
+      {
+        key: 'atrPeriod',
+        label: 'Periode ATR',
+        hint: 'ATR adalah rata-rata lebar gerak harga dalam sehari.',
+      },
+    ],
+  },
+]
+
+const store = useSettingsStore()
+const { settings } = storeToRefs(store)
+
+const draft = ref<Record<string, Record<string, number | ''>>>({})
+const errors = ref<Record<string, string>>({})
+const message = ref('')
+
+watch(settings, (value) => (draft.value = structuredClone(value)), { immediate: true })
+
+async function save(next: Settings, success: string) {
+  errors.value = {}
+  try {
+    await store.save(next)
+    message.value = success
+  } catch {
+    message.value =
+      'Pengaturan dipakai sekarang, tapi tidak bisa disimpan di browser ini. Nilainya kembali ke awal setelah halaman ditutup.'
+  }
+}
+
+async function submit() {
+  message.value = ''
+  const result = settingsSchema.safeParse(draft.value)
+  if (result.success) return save(result.data, 'Pengaturan tersimpan.')
+
+  errors.value = Object.fromEntries(
+    result.error.issues.map((issue) => [issue.path.join('.'), issue.message]),
+  )
+  await nextTick()
+  document.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+}
+
+function reset() {
+  return save(structuredClone(defaultSettings), 'Semua pengaturan kembali ke nilai awal.')
+}
+</script>
+
+<template>
+  <h1 class="text-2xl font-bold">Pengaturan</h1>
+  <p class="mt-2 max-w-prose text-muted">
+    Dipakai untuk menghitung sinyal di halaman saham dan disimpan di browser ini saja.
+  </p>
+
+  <form class="mt-8 max-w-2xl" novalidate @submit.prevent="submit">
+    <fieldset v-for="section in sections" :key="section.key" class="mb-10">
+      <legend class="text-lg font-bold">{{ section.title }}</legend>
+      <div
+        v-for="field in section.fields"
+        :key="field.key"
+        class="grid items-center gap-x-6 gap-y-2 border-b border-line py-3 sm:grid-cols-[1fr_8rem]"
+      >
+        <div>
+          <label :for="`${section.key}.${field.key}`" class="font-semibold">{{
+            field.label
+          }}</label>
+          <p :id="`${section.key}.${field.key}.hint`" class="text-sm text-muted">
+            {{ field.hint }}
+          </p>
+          <p
+            v-if="errors[`${section.key}.${field.key}`]"
+            :id="`${section.key}.${field.key}.error`"
+            class="text-sm font-semibold text-down"
+          >
+            {{ errors[`${section.key}.${field.key}`] }}
+          </p>
+        </div>
+        <input
+          :id="`${section.key}.${field.key}`"
+          v-model.number="draft[section.key]![field.key]"
+          type="number"
+          step="any"
+          inputmode="decimal"
+          :aria-invalid="Boolean(errors[`${section.key}.${field.key}`])"
+          :aria-describedby="`${section.key}.${field.key}.hint ${section.key}.${field.key}.error`"
+          class="h-11 w-32 rounded border border-muted bg-surface px-3 text-right aria-invalid:border-down"
+        />
+      </div>
+    </fieldset>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="submit"
+        class="h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline"
+      >
+        Simpan pengaturan
+      </button>
+      <button
+        type="button"
+        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+        @click="reset"
+      >
+        Kembalikan ke nilai awal
+      </button>
+      <p role="status" class="basis-full">{{ message }}</p>
+    </div>
+  </form>
+</template>

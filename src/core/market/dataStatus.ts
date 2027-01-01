@@ -1,7 +1,6 @@
 import type { MarketData } from '../../schemas/market'
 import { getTradingTimes, previousTradingDay, toJakartaDate } from './calendar'
 
-const MAX_DELAY_MS = 15 * 60_000
 const CACHE_MS = 5 * 60_000
 
 export type DataStatus = 'closing' | 'provisional' | 'delayed' | 'stale'
@@ -11,7 +10,7 @@ function getActiveTimes(now: number) {
   return times && now >= times.morning.start && now < times.settledAt ? times : null
 }
 
-export function getDataStatus(data: MarketData, now: number): DataStatus {
+export function isStale(data: MarketData, now: number): boolean {
   const today = toJakartaDate(now)
   const settledAt = getTradingTimes(today)?.settledAt
   const lastSettledDate =
@@ -19,18 +18,22 @@ export function getDataStatus(data: MarketData, now: number): DataStatus {
   const lastCandleDate = data.candles.at(-1)?.date ?? ''
 
   const wasTakenBeforeClose = lastCandleDate === lastSettledDate && data.isLastCandleProvisional
-  if (lastCandleDate < lastSettledDate || wasTakenBeforeClose) return 'stale'
+  return lastCandleDate < lastSettledDate || wasTakenBeforeClose
+}
+
+export function getDataStatus(data: MarketData, now: number, maxDelayMinutes: number): DataStatus {
+  if (isStale(data, now)) return 'stale'
 
   const active = getActiveTimes(now)
   if (!active) return 'closing'
 
   const session = now >= active.afternoon.start ? active.afternoon : active.morning
   const delay = Math.min(now, session.end) - Math.max(Date.parse(data.marketTime), session.start)
-  if (delay > MAX_DELAY_MS) return 'delayed'
-  return lastCandleDate === today ? 'provisional' : 'closing'
+  if (delay > maxDelayMinutes * 60_000) return 'delayed'
+  return data.candles.at(-1)?.date === toJakartaDate(now) ? 'provisional' : 'closing'
 }
 
 export function isCacheFresh(data: MarketData, now: number): boolean {
   if (Math.abs(now - Date.parse(data.fetchedAt)) < CACHE_MS) return true
-  return !getActiveTimes(now) && getDataStatus(data, now) === 'closing'
+  return !getActiveTimes(now) && !isStale(data, now)
 }

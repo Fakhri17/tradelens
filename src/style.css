@@ -11,6 +11,8 @@
   --color-up: #1f7a4d;
   --color-down: #c2413b;
   --color-volume: #8d9a92;
+  --color-ema-fast: #257de0;
+  --color-ema-slow: #15211b;
 }
 
 @layer base {
