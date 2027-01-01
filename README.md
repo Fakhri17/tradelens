@@ -1,48 +1,100 @@
-# tradelens
+# TradeLens
 
-This template should help get you started developing with Vue 3 in Vite.
+Web untuk membantu menganalisis saham IDX: mencari kandidat, menguji aturan lewat backtest, menghitung lot, dan mencatat trade. Ada tiga strategi:
 
-## Recommended IDE Setup
+- **Swing:** ditahan beberapa hari, paling lama 10 hari bursa
+- **BPJS:** beli pagi, jual sore
+- **BSJP:** beli sore, jual pagi
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+TradeLens tidak mengirim order dan tidak menjanjikan untung. Order tetap dipasang sendiri lewat broker.
 
-## Recommended Browser Setup
+## Menjalankan di komputer
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Butuh Node.js 24.12 atau lebih baru (Node 22 juga bisa, mulai 22.18).
 
 ```sh
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+Buka alamat yang muncul di terminal. Harga saham diambil langsung dari internet, tanpa API key dan tanpa file `.env`.
 
-```sh
-npm run build
-```
+| Perintah             | Kegunaan                                                                      |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`        | Menjalankan aplikasi beserta API harga                                        |
+| `npm test`           | Menjalankan semua test, tanpa internet                                        |
+| `npm run type-check` | Memeriksa tipe TypeScript                                                     |
+| `npm run lint`       | Memeriksa kode, sekaligus memperbaiki yang bisa diperbaiki otomatis           |
+| `npm run build`      | Memeriksa tipe, lalu membuat versi production di `dist/`                      |
+| `npm run preview`    | Membuka isi `dist/`. API harga tidak ikut jalan, jadi data saham gagal dimuat |
 
-### Lint with [ESLint](https://eslint.org/)
+## Deploy ke Netlify
 
-```sh
-npm run lint
-```
+`netlify.toml` sudah mengatur perintah build, folder hasil, versi Node, dan pengalihan halaman. Tidak ada environment variable yang perlu diisi.
+
+1. Push branch yang mau dipakai ke GitHub.
+2. Di Netlify, tambahkan project baru dari repository GitHub ini.
+3. Pastikan production branch-nya benar, lalu deploy.
+
+Setelah deploy, periksa:
+
+- `/api/saham?kode=BBCA` menampilkan JSON berisi `"source":"Yahoo Finance"`, bukan halaman web.
+- `/screener` tetap terbuka setelah di-refresh.
+- Dashboard selesai memeriksa semua saham LQ45.
+
+Kalau API membalas `RATE_LIMITED` atau `UPSTREAM_ERROR` di Netlify tapi normal di komputer, kemungkinan Yahoo membatasi server Netlify. Aplikasi akan menampilkan pesan gagal, bukan data palsu.
+
+## Sumber data
+
+Harga harian 2 tahun terakhir berasal dari Yahoo Finance, lewat function di `netlify/functions/saham.ts`. Sumber ini **tidak resmi**, bisa terlambat, dan bisa berubah tanpa pemberitahuan. Untuk mengganti sumber, ubah `src/services/providers/yahoo.ts` dengan bentuk hasil yang sama (`marketDataSchema`).
+
+Respons yang berhasil disimpan 5 menit. Error tidak disimpan.
+
+## Data yang harus diperbarui
+
+Daftar saham dan aturan bursa ditulis di kode. Semuanya **BELUM DIVERIFIKASI** ke idx.co.id. Setelah dicek, ubah `verified` menjadi `true` di file yang sama.
+
+| Data                       | File                     | Berlaku sampai                  |
+| -------------------------- | ------------------------ | ------------------------------- |
+| Daftar saham LQ45          | `src/config/stocks.ts`   | 29 Januari 2027                 |
+| Batas ARA dan ARB          | `src/config/exchange.ts` | 30 Juni 2027                    |
+| Hari libur bursa           | `src/config/exchange.ts` | 31 Desember 2027                |
+| Sektor saham               | `src/config/stocks.ts`   | Cek setiap daftar LQ45 berganti |
+| Jam bursa dan fraksi harga | `src/config/exchange.ts` | Cek kalau BEI mengubah aturan   |
+
+Lewat dari tanggal itu, aplikasi tetap memakai data lama. Tahun tanpa daftar libur hanya mengenal Sabtu dan Minggu sebagai hari tutup.
+
+## Penyimpanan
+
+Tidak ada akun dan tidak ada database di server. Jurnal, watchlist, pengaturan, dan riwayat uji tersimpan di browser yang dipakai. Artinya:
+
+- Data tidak berpindah antar perangkat, antar browser, atau antar alamat web. Data di `localhost` juga tidak ikut ke alamat Netlify.
+- Data hilang kalau data browser dihapus.
+
+Simpan cadangan secara rutin lewat **Pengaturan > Cadangan data**. File yang sama dipakai untuk memindahkan data.
+
+## Keterbatasan backtest
+
+Hasil backtest adalah gambaran masa lalu, bukan perkiraan keuntungan.
+
+- **Hanya data harian.** Urutan harga dalam sehari tidak diketahui. Kalau stop dan target kena di hari yang sama, dianggap kena stop.
+- **BSJP hanya pendekatan.** Sinyal dan harga beli memakai harga penutupan, padahal keputusan aslinya dibuat sebelum bursa tutup.
+- **Survivorship bias.** Saham yang diuji adalah anggota LQ45 sekarang. Yang sudah keluar tidak ikut, jadi hasilnya cenderung terlihat lebih bagus.
+- **Bukan simulasi portofolio.** Setiap saham diuji dengan modal sendiri, lalu hasilnya digabung.
+- **Datanya pendek.** Sekitar 2 tahun. Jumlah trade yang sedikit tidak cukup untuk menyimpulkan apa pun.
+- **Harga isi order adalah perkiraan.** Fee, slippage, ARA, ARB, dan batas likuiditas dihitung, tapi antrean order tidak.
+
+Data dibagi menjadi 70% awal untuk mencoba pengaturan dan 30% akhir untuk uji akhir. Tentukan pengaturan dari data awal saja. Kalau pengaturan diubah setelah melihat uji akhir, atau setelah melihat titik sinyal di bagian akhir grafik saham, uji itu tidak lagi murni.
+
+## Struktur kode
+
+| Folder                                         | Isi                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/core/`                                    | Perhitungan: indikator, strategi, backtest, metrik, lot. Tidak bergantung pada Vue atau browser |
+| `src/config/`                                  | Daftar saham dan aturan bursa                                                                   |
+| `src/services/`                                | Pengambilan data harga                                                                          |
+| `src/repositories/`                            | Penyimpanan di browser                                                                          |
+| `src/stores/`, `src/views/`, `src/components/` | State dan tampilan                                                                              |
+| `netlify/functions/`                           | API harga                                                                                       |
+
+Spesifikasi lengkap ada di [project-context.md](project-context.md).

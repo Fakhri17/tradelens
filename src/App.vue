@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterLink, RouterView, START_LOCATION, useRouter } from 'vue-router'
 
 import { themeChoice } from '@/composables/useTheme'
 import { useSettingsStore } from '@/stores/settings'
@@ -20,6 +20,7 @@ const pages = [
 const router = useRouter()
 const code = ref('')
 const isMenuOpen = ref(false)
+const hasPageFailed = ref(false)
 const menuButton = useTemplateRef('menuButton')
 const main = useTemplateRef('main')
 
@@ -34,10 +35,20 @@ const focusMain = () => main.value?.focus({ preventScroll: true })
 // Without this, keyboard and screen reader users stay on a link that belongs to the old page.
 router.afterEach(async (to, from) => {
   isMenuOpen.value = false
+  hasPageFailed.value = false
   if (!from.matched.length || to.path === from.path) return
   await nextTick()
   focusMain()
 })
+
+// A new deploy removes the old page files, so a tab opened before it has to load the new version.
+// The first page only shows a message, because a file that stays missing would reload it forever.
+router.onError((error, to, from) => {
+  if (from === START_LOCATION) hasPageFailed.value = true
+  else window.location.assign(to.fullPath)
+})
+
+const reload = () => window.location.reload()
 
 function closeMenu() {
   if (!isMenuOpen.value) return
@@ -150,7 +161,18 @@ async function openStock() {
         <p v-if="watchlistError" role="alert" class="mb-6 font-semibold text-down">
           {{ watchlistError }}
         </p>
-        <RouterView />
+        <div v-if="hasPageFailed" role="alert">
+          <h1 class="text-2xl font-bold">Halaman gagal dimuat</h1>
+          <p class="mt-2 max-w-prose">Periksa koneksi internet, lalu muat ulang halaman ini.</p>
+          <button
+            type="button"
+            class="mt-5 h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
+            @click="reload"
+          >
+            Muat ulang
+          </button>
+        </div>
+        <RouterView v-else />
       </main>
 
       <footer class="border-t border-line">

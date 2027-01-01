@@ -219,15 +219,15 @@ Netlify: `netlify.toml`, route `/api/saham`, SPA redirect yang tidak menimpa API
 
 ## 18. Roadmap
 
-- [ ] **1a** Audit project, router, Pinia, Netlify Function, validasi data, chart dasar
-- [ ] **1b** Cache Dexie dan config BEI/LQ45
-- [ ] **2** Indikator, filter likuiditas, sinyal Swing, settings, unit test
-- [ ] **3** Backtest Swing, biaya, metrik, equity curve, 70/30
-- [ ] **4** Screener Swing, ranking, filter IHSG, watchlist
-- [ ] **5** BPJS: sinyal, backtest, screener, test
-- [ ] **6** BSJP: sinyal sementara, filter ARA, backtest proxy
-- [ ] **7** Lot calculator, jurnal, backup/export
-- [ ] **8** Dashboard, responsif, theme, aksesibilitas, performa
+- [x] **1a** Audit project, router, Pinia, Netlify Function, validasi data, chart dasar
+- [x] **1b** Cache Dexie dan config BEI/LQ45
+- [x] **2** Indikator, filter likuiditas, sinyal Swing, settings, unit test
+- [x] **3** Backtest Swing, biaya, metrik, equity curve, 70/30
+- [x] **4** Screener Swing, ranking, filter IHSG, watchlist
+- [x] **5** BPJS: sinyal, backtest, screener, test
+- [x] **6** BSJP: sinyal sementara, filter ARA, backtest proxy
+- [x] **7** Lot calculator, jurnal, backup/export
+- [x] **8** Dashboard, responsif, theme, aksesibilitas, performa
 - [ ] **9** Final test, build, deploy, dokumentasi
 
 **Ditunda (di luar MVP):** Supabase/Auth, portfolio backtest, walk-forward, sensitivity analysis, paper trading, Web Worker.
