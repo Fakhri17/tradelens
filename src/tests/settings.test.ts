@@ -25,6 +25,12 @@ it('starts with the documented defaults', () => {
       slippageTicks: 1,
       rejectBearishMarket: false,
     },
+    risk: {
+      capitalMillion: 10,
+      riskPercent: 1,
+      maxAllocationPercent: 25,
+      gapScenarioPercent: 6,
+    },
     swing: {
       emaFast: 20,
       emaSlow: 50,

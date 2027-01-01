@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
+import DataBackup from '@/components/DataBackup.vue'
 import { defaultSettings, settingsSchema, type Settings } from '@/schemas/settings'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -39,6 +40,32 @@ const sections = [
         key: 'rejectBearishMarket',
         label: 'Tolak sinyal saat IHSG Bearish',
         hint: 'Berlaku untuk screener, sinyal saham, dan backtest. Kalau data IHSG tidak ada, sinyal juga ditolak. BSJP memakai IHSG penutupan hari bursa sebelumnya.',
+      },
+    ],
+  },
+  {
+    key: 'risk',
+    title: 'Modal dan risiko',
+    fields: [
+      {
+        key: 'capitalMillion',
+        label: 'Modal, dalam juta rupiah',
+        hint: 'Seluruh modal trading Anda. Isian ini dan di bawahnya menjadi nilai awal kalkulator lot.',
+      },
+      {
+        key: 'riskPercent',
+        label: 'Risiko per trade, dalam persen modal',
+        hint: 'Rugi terbesar yang Anda terima di satu trade. Angka 1 berarti Rp 1 dari setiap Rp 100 modal.',
+      },
+      {
+        key: 'maxAllocationPercent',
+        label: 'Alokasi maksimum per saham, dalam persen modal',
+        hint: 'Membatasi besarnya satu posisi, walaupun batas risikonya masih longgar.',
+      },
+      {
+        key: 'gapScenarioPercent',
+        label: 'Skenario dibuka turun untuk BSJP, dalam persen',
+        hint: 'BSJP tidak punya stop, jadi kalkulator lot memakai penurunan ini sebagai perkiraan rugi.',
       },
     ],
   },
@@ -269,7 +296,7 @@ function reset() {
 <template>
   <h1 class="text-2xl font-bold">Pengaturan</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Dipakai untuk menghitung sinyal, skor, dan backtest, dan disimpan di browser ini saja.
+    Dipakai untuk menghitung sinyal, skor, backtest, dan lot, dan disimpan di browser ini saja.
   </p>
 
   <form class="mt-8 max-w-2xl" novalidate @submit.prevent="submit">
@@ -334,4 +361,6 @@ function reset() {
       <p role="status" class="basis-full">{{ message }}</p>
     </div>
   </form>
+
+  <DataBackup class="mt-12" />
 </template>

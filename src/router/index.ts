@@ -4,6 +4,8 @@ import { stockCodeSchema } from '@/schemas/market'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior: (to, _, savedPosition) =>
+    savedPosition ?? (to.hash ? { el: to.hash } : undefined),
   routes: [
     { path: '/', redirect: '/saham/BBCA' },
     {
@@ -30,6 +32,18 @@ const router = createRouter({
       component: () => import('@/views/BacktestView.vue'),
       props: ({ query }) => ({ initialCode: stockCodeSchema.safeParse(query.kode).data ?? null }),
       meta: { title: 'Backtest' },
+    },
+    {
+      path: '/kalkulator',
+      name: 'lot-calculator',
+      component: () => import('@/views/LotCalculatorView.vue'),
+      meta: { title: 'Kalkulator lot' },
+    },
+    {
+      path: '/jurnal',
+      name: 'journal',
+      component: () => import('@/views/JournalView.vue'),
+      meta: { title: 'Jurnal' },
     },
     {
       path: '/pengaturan',

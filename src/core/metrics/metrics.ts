@@ -75,6 +75,27 @@ export function buildEquityCurve(
   })
 }
 
+export function summarizeProfits(profits: number[]) {
+  const gains = profits.filter((profit) => profit > 0)
+  const losses = profits.filter((profit) => profit < 0)
+  const netProfit = sum(profits)
+  const averageWin = divide(sum(gains), gains.length)
+  const averageLoss = divide(sum(losses), losses.length)
+  return {
+    trades: profits.length,
+    wins: gains.length,
+    losses: losses.length,
+    breakeven: profits.length - gains.length - losses.length,
+    winRate: divide(gains.length, profits.length),
+    netProfit,
+    averageWin,
+    averageLoss,
+    expectancy: divide(netProfit, profits.length),
+    profitFactor: divide(sum(gains), -sum(losses)),
+    payoffRatio: averageWin === null ? null : divide(averageWin, -(averageLoss ?? 0)),
+  }
+}
+
 export function evaluatePositions(
   positions: Position[],
   dates: string[],
@@ -84,11 +105,7 @@ export function evaluatePositions(
   const profits = [...positions]
     .sort((a, b) => a.exitDate.localeCompare(b.exitDate) || a.code.localeCompare(b.code))
     .map(({ netProfit }) => netProfit)
-  const gains = profits.filter((profit) => profit > 0)
-  const losses = profits.filter((profit) => profit < 0)
-  const netProfit = sum(profits)
-  const averageWin = divide(sum(gains), gains.length)
-  const averageLoss = divide(sum(losses), losses.length)
+  const summary = summarizeProfits(profits)
   const capital = getCapital(positions, capitalPerStock)
   const equity = buildEquityCurve(positions, dates, capital)
   const heldDays = sum(positions.map(({ marks }) => marks.length))
@@ -96,21 +113,11 @@ export function evaluatePositions(
   return {
     equity,
     metrics: {
-      trades: profits.length,
-      wins: gains.length,
-      losses: losses.length,
-      breakeven: profits.length - gains.length - losses.length,
-      winRate: divide(gains.length, profits.length),
+      ...summary,
       grossProfit: sum(positions.map(({ grossProfit }) => grossProfit)),
       costs: sum(positions.map(({ costs }) => costs)),
-      netProfit,
       capital,
-      netReturn: divide(netProfit, capital),
-      averageWin,
-      averageLoss,
-      expectancy: divide(netProfit, profits.length),
-      profitFactor: divide(sum(gains), -sum(losses)),
-      payoffRatio: averageWin === null ? null : divide(averageWin, -(averageLoss ?? 0)),
+      netReturn: divide(summary.netProfit, capital),
       maxDrawdown: Math.max(0, ...equity.map(({ drawdown }) => -drawdown)),
       maxDrawdownRatio: equity.length
         ? Math.max(0, ...equity.map(({ drawdownRatio }) => -drawdownRatio))
@@ -133,7 +140,7 @@ export function getWarnings(metrics: Metrics, maxDrawdownPercent: number): Warni
   return warnings
 }
 
-export function groupByMonth(positions: Position[]) {
+export function groupByMonth(positions: Pick<Position, 'exitDate' | 'netProfit'>[]) {
   const months = new Map<string, number[]>()
   for (const { exitDate, netProfit } of positions) {
     const month = `${exitDate.slice(0, 7)}-01`

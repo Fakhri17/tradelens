@@ -11,17 +11,27 @@ function decimal(min: number, max: number, initial: number) {
   return z.number(message).min(min, message).max(max, message).default(initial)
 }
 
+export const generalSchema = z.object({
+  minAverageValueBillion: decimal(0, 10_000, 10),
+  maxDelayMinutes: integer(1, 120, 15),
+  buyFeePercent: decimal(0, 5, 0.15),
+  sellFeePercent: decimal(0, 5, 0.25),
+  slippageTicks: integer(0, 10, 1),
+  rejectBearishMarket: z.boolean().default(false),
+})
+
+// Apart from the general settings, because these never change a backtest.
+export const riskSchema = z.object({
+  capitalMillion: decimal(0.1, 1_000_000, 10),
+  riskPercent: decimal(0.1, 10, 1),
+  maxAllocationPercent: decimal(1, 100, 25),
+  // In the LQ45 backtest, 99% of the overnight gaps of BSJP trades were better than -5.9%.
+  gapScenarioPercent: decimal(0.5, 35, 6),
+})
+
 export const settingsSchema = z.object({
-  general: z
-    .object({
-      minAverageValueBillion: decimal(0, 10_000, 10),
-      maxDelayMinutes: integer(1, 120, 15),
-      buyFeePercent: decimal(0, 5, 0.15),
-      sellFeePercent: decimal(0, 5, 0.25),
-      slippageTicks: integer(0, 10, 1),
-      rejectBearishMarket: z.boolean().default(false),
-    })
-    .prefault({}),
+  general: generalSchema.prefault({}),
+  risk: riskSchema.prefault({}),
   swing: z
     .object({
       emaFast: integer(2, 149, 20),

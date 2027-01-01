@@ -6,7 +6,7 @@ export const stockCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z]{4}$/)
+  .regex(/^[A-Z]{4}$/, 'Isi 4 huruf, contohnya BBRI.')
 
 export const marketCodeSchema = z.literal(INDEX_CODE).or(stockCodeSchema)
 

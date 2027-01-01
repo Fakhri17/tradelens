@@ -10,6 +10,8 @@ const pages = [
   { name: 'screener', label: 'Screener' },
   { name: 'watchlist', label: 'Watchlist' },
   { name: 'backtest', label: 'Backtest' },
+  { name: 'lot-calculator', label: 'Kalkulator lot' },
+  { name: 'journal', label: 'Jurnal' },
   { name: 'settings', label: 'Pengaturan' },
 ]
 

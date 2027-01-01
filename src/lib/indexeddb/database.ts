@@ -1,6 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie'
 
 import type { BacktestRecord } from '@/schemas/backtest'
+import type { JournalEntry } from '@/schemas/journal'
 import type { MarketData } from '@/schemas/market'
 import type { Settings } from '@/schemas/settings'
 
@@ -9,9 +10,11 @@ export const database = new Dexie('tradelens') as Dexie & {
   settings: EntityTable<Settings & { id: 'current' }, 'id'>
   backtests: EntityTable<BacktestRecord, 'id'>
   watchlist: EntityTable<{ code: string }, 'code'>
+  journal: EntityTable<JournalEntry, 'id'>
 }
 
 database.version(1).stores({ marketData: 'code, fetchedAt' })
 database.version(2).stores({ settings: 'id' })
 database.version(3).stores({ backtests: '++id' })
 database.version(4).stores({ watchlist: 'code' })
+database.version(5).stores({ journal: '++id' })
