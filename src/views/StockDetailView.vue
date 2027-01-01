@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PriceChart from '@/components/PriceChart.vue'
+import { holidayCalendars, tradingHours } from '@/config/exchange'
+import { getDataStatus } from '@/core/market/dataStatus'
 import { useMarketStore } from '@/stores/market'
 import {
   formatDate,
@@ -31,6 +33,28 @@ const changeColor = computed(() => {
 })
 const recentCandles = computed(() => data.value?.candles.slice(-20).reverse() ?? [])
 
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 60_000)
+onBeforeUnmount(() => clearInterval(clock))
+
+const status = computed(() => {
+  if (!data.value || !lastCandle.value) return null
+  const date = formatDate(lastCandle.value.date)
+  return {
+    closing: { label: 'Data penutupan', detail: date },
+    provisional: { label: 'Data sementara', detail: `${date}, harga masih bisa berubah` },
+    delayed: {
+      label: 'Data tertunda',
+      detail: `harga terakhir dari ${formatDateTime(data.value.marketTime)}`,
+    },
+    stale: {
+      label: 'Data basi',
+      detail: `terakhir ${date}, belum memuat penutupan hari bursa terbaru`,
+    },
+  }[getDataStatus(data.value, now.value)]
+})
+const isCalendarVerified = [tradingHours, ...holidayCalendars].every(({ verified }) => verified)
+
 watch(
   () => code,
   (value) => market.load(value),
@@ -51,19 +75,15 @@ watch(
           </span>
           dari penutupan sebelumnya
         </p>
-        <p class="mt-1 text-muted">
-          <template v-if="data.isLastCandleProvisional">
-            <strong class="text-ink">Data sementara</strong> {{ formatDate(lastCandle.date) }},
-            harga masih bisa berubah
-          </template>
-          <template v-else>Data penutupan {{ formatDate(lastCandle.date) }}</template>
+        <p v-if="status" class="mt-1 text-muted">
+          <strong class="text-ink">{{ status.label }}</strong> {{ status.detail }}
         </p>
       </div>
       <button
         type="button"
         :disabled="isLoading"
         class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
-        @click="market.load(code)"
+        @click="market.load(code, { refresh: true })"
       >
         {{ isLoading ? 'Memuat ulang' : 'Muat ulang data' }}
       </button>
@@ -131,6 +151,13 @@ watch(
             <dd class="text-right">
               {{ data.candles.length }} hari, {{ data.skippedCandles }} dilewati karena tidak valid
             </dd>
+          </div>
+          <div
+            v-if="!isCalendarVerified"
+            class="flex justify-between gap-4 border-b border-line py-2"
+          >
+            <dt class="text-muted">Jam dan libur bursa</dt>
+            <dd class="text-right">BELUM DIVERIFIKASI ke idx.co.id</dd>
           </div>
         </dl>
       </section>

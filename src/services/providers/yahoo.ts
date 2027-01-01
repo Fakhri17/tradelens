@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { CLOSE_GRACE_MINUTES } from '../../config/exchange'
+import { toJakartaDate } from '../../core/market/calendar'
 import {
   candleSchema,
   type Candle,
@@ -10,8 +12,6 @@ import {
 const ATTEMPTS = 3
 const TIMEOUT_MS = 5_000
 const BACKOFF_MS = 400
-// Yahoo quotes are delayed, so the daily candle can still change shortly after the session ends.
-const CLOSE_GRACE_MS = 30 * 60_000
 
 type MarketDataErrorCode = 'NOT_FOUND' | 'RATE_LIMITED' | 'TIMEOUT' | 'UPSTREAM_ERROR'
 
@@ -77,8 +77,7 @@ const chartSchema = z.object({
   }),
 })
 
-const jakartaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' })
-const toDate = (seconds: number) => jakartaDate.format(seconds * 1000)
+const toDate = (seconds: number) => toJakartaDate(seconds * 1000)
 
 export function normalizeChart(payload: unknown, code: string, now = Date.now()): MarketData {
   const parsed = chartSchema.safeParse(payload)
@@ -137,7 +136,8 @@ export function normalizeChart(payload: unknown, code: string, now = Date.now())
     marketTime: new Date(meta.regularMarketTime * 1000).toISOString(),
     fetchedAt: new Date(now).toISOString(),
     isLastCandleProvisional:
-      lastCandle.date === toDate(session.start) && now < session.end * 1000 + CLOSE_GRACE_MS,
+      lastCandle.date === toDate(session.start) &&
+      now < session.end * 1000 + CLOSE_GRACE_MINUTES * 60_000,
     skippedCandles,
     candles,
     corporateActions,
