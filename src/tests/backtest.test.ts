@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import { runSwingBacktest, splitPeriod } from '@/core/backtest/runBacktest'
 import { backtestStock } from '@/core/backtest/swing'
-import type { Settings } from '@/schemas/settings'
-import { shortSettings, SIGNAL_INDEX, stockWithSignal, TRADING_DATES } from './backtestFixture'
+import type { MarketCondition, MarketConditions } from '@/core/market/condition'
+import { settingsSchema, type Settings } from '@/schemas/settings'
+import {
+  NO_CONDITIONS,
+  shortSettings,
+  SIGNAL_INDEX,
+  stockWithSignal,
+  TRADING_DATES,
+} from './backtestFixture'
 
 type AfterSignal = Parameters<typeof stockWithSignal>[0]
 
@@ -13,10 +20,15 @@ const flatDays = (count: number): AfterSignal => Array.from({ length: count }, (
 const day = (number: number) => TRADING_DATES[SIGNAL_INDEX + number]!
 
 const firstTrade = (afterSignal: AfterSignal, settings: Settings = shortSettings) =>
-  backtestStock(stockWithSignal(afterSignal), settings, ALL).trades[0]
+  backtestStock(stockWithSignal(afterSignal), settings, ALL, NO_CONDITIONS).trades[0]
 
 const skipReasons = (afterSignal: AfterSignal, settings: Settings = shortSettings) => {
-  const { trades, skipped } = backtestStock(stockWithSignal(afterSignal), settings, ALL)
+  const { trades, skipped } = backtestStock(
+    stockWithSignal(afterSignal),
+    settings,
+    ALL,
+    NO_CONDITIONS,
+  )
   expect(trades).toEqual([])
   return skipped.map(({ reason }) => reason)
 }
@@ -122,6 +134,7 @@ describe('Swing exit', () => {
         stockWithSignal(flatDays(12), { corporateActions: dates.map(dividend) }),
         shortSettings,
         ALL,
+        NO_CONDITIONS,
       ).trades[0]!.grossProfit
     expect(run([day(2), day(10)]) - run([day(1), day(11)])).toBe(2 * 10 * 9400)
   })
@@ -129,10 +142,12 @@ describe('Swing exit', () => {
 
 describe('periods', () => {
   it('keeps a position that is still held at the end apart from closed trades', () => {
-    const result = runSwingBacktest([stockWithSignal(flatDays(12))], shortSettings, {
-      ...ALL,
-      to: day(4),
-    })
+    const result = runSwingBacktest(
+      [stockWithSignal(flatDays(12))],
+      shortSettings,
+      { ...ALL, to: day(4) },
+      NO_CONDITIONS,
+    )
     expect(result.trades).toEqual([])
     expect(result.openTrades).toMatchObject([{ exitReason: 'open', exitDate: day(4) }])
     expect(result.metrics).toMatchObject({ trades: 0, netProfit: 0 })
@@ -142,7 +157,7 @@ describe('periods', () => {
     const data = stockWithSignal([flat, [1050, 1200, 1050, 1200]], {
       isLastCandleProvisional: true,
     })
-    expect(backtestStock(data, shortSettings, ALL).trades).toMatchObject([
+    expect(backtestStock(data, shortSettings, ALL, NO_CONDITIONS).trades).toMatchObject([
       { exitReason: 'open', exitDate: day(1) },
     ])
   })
@@ -150,18 +165,30 @@ describe('periods', () => {
   it('gives the same result whether or not later candles exist', () => {
     const until = { ...ALL, to: day(5) }
     const later: AfterSignal = [[1050, 1400, 700, 900], ...flatDays(5)]
-    const short = backtestStock(stockWithSignal(flatDays(5)), shortSettings, until)
-    const long = backtestStock(stockWithSignal([...flatDays(5), ...later]), shortSettings, until)
+    const short = backtestStock(stockWithSignal(flatDays(5)), shortSettings, until, NO_CONDITIONS)
+    const long = backtestStock(
+      stockWithSignal([...flatDays(5), ...later]),
+      shortSettings,
+      until,
+      NO_CONDITIONS,
+    )
     expect(long).toEqual(short)
   })
 
   it('starts testing only after the warm-up', () => {
-    const result = runSwingBacktest([stockWithSignal(flatDays(2))], shortSettings, ALL)
+    const result = runSwingBacktest(
+      [stockWithSignal(flatDays(2))],
+      shortSettings,
+      ALL,
+      NO_CONDITIONS,
+    )
     expect(result.firstTestedDate).toBe(TRADING_DATES[SIGNAL_INDEX])
     expect(result.untestedCodes).toEqual([])
 
     const early = { ...ALL, to: TRADING_DATES[3]! }
-    expect(runSwingBacktest([stockWithSignal([])], shortSettings, early)).toMatchObject({
+    expect(
+      runSwingBacktest([stockWithSignal([])], shortSettings, early, NO_CONDITIONS),
+    ).toMatchObject({
       firstTestedDate: null,
       untestedCodes: ['TEST'],
       metrics: { trades: 0, exposure: null },
@@ -181,10 +208,37 @@ describe('periods', () => {
 
 it('compares with buying at the first possible open and selling at the last close', () => {
   const data = stockWithSignal([[1040, 1060, 1030, 1050], ...flatDays(8), [1100, 1100, 1090, 1100]])
-  const { buyAndHold } = runSwingBacktest([data], shortSettings, ALL)
+  const { buyAndHold } = runSwingBacktest([data], shortSettings, ALL, NO_CONDITIONS)
   expect(buyAndHold.metrics).toMatchObject({ trades: 1, grossProfit: 60 * 9500 })
   expect(buyAndHold.metrics.netProfit).toBeCloseTo(
     (1095 - 1045) * 9500 - 1045 * 9500 * 0.0015 - 1095 * 9500 * 0.0025,
     6,
   )
+})
+
+describe('the IHSG filter', () => {
+  const filtered = settingsSchema.parse({
+    ...shortSettings,
+    general: { rejectBearishMarket: true },
+  })
+  const conditionsOn = (date: string, condition: MarketCondition): MarketConditions =>
+    new Map([[date, { close: 1, emaFast: 1, emaSlow: 1, change: 0, condition }]])
+
+  it.each([
+    ['bullish', 1],
+    ['sideways', 1],
+    ['bearish', 0],
+    ['unknown', 0],
+  ] as const)('with a %s market on the signal day leaves %i trade', (condition, count) => {
+    const conditions = conditionsOn(day(0), condition)
+    const data = stockWithSignal(flatDays(12))
+    expect(backtestStock(data, filtered, ALL, conditions).trades).toHaveLength(count)
+  })
+
+  it('ignores the market of the day after the signal', () => {
+    const conditions = conditionsOn(day(1), 'bullish')
+    expect(backtestStock(stockWithSignal(flatDays(12)), filtered, ALL, conditions).trades).toEqual(
+      [],
+    )
+  })
 })

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import { useSettingsStore } from '@/stores/settings'
+import { useWatchlistStore } from '@/stores/watchlist'
 
 const pages = [
+  { name: 'screener', label: 'Screener' },
+  { name: 'watchlist', label: 'Watchlist' },
   { name: 'backtest', label: 'Backtest' },
   { name: 'settings', label: 'Pengaturan' },
 ]
@@ -13,6 +17,10 @@ const router = useRouter()
 const code = ref('')
 
 useSettingsStore().load()
+
+const watchlist = useWatchlistStore()
+const { error: watchlistError } = storeToRefs(watchlist)
+watchlist.load()
 
 async function openStock() {
   await router.push({ name: 'stock', params: { kode: code.value.toUpperCase() } })
@@ -26,7 +34,7 @@ async function openStock() {
       <div
         class="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 py-4"
       >
-        <nav class="flex items-center gap-x-6" aria-label="Utama">
+        <nav class="flex flex-wrap items-center gap-x-6" aria-label="Utama">
           <RouterLink
             to="/"
             class="flex min-h-11 items-center text-xl font-bold text-accent hover:underline active:text-accent-strong"
@@ -70,6 +78,9 @@ async function openStock() {
     </header>
 
     <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <p v-if="watchlistError" role="alert" class="mb-6 font-semibold text-down">
+        {{ watchlistError }}
+      </p>
       <RouterView />
     </main>
 

@@ -23,6 +23,7 @@ it('starts with the documented defaults', () => {
       buyFeePercent: 0.15,
       sellFeePercent: 0.25,
       slippageTicks: 1,
+      rejectBearishMarket: false,
     },
     swing: {
       emaFast: 20,
@@ -37,6 +38,7 @@ it('starts with the documented defaults', () => {
       maxHoldingDays: 10,
     },
     backtest: { capitalPerStockMillion: 10, maxDrawdownPercent: 20 },
+    ranking: { trend: 25, momentum: 20, volume: 20, liquidity: 10, market: 10, signal: 15 },
   })
 })
 
@@ -48,6 +50,12 @@ it.each([
 ])('rejects %s', (_, swing, path) => {
   const result = settingsSchema.safeParse({ swing })
   expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([path])
+})
+
+it('rejects score weights that are all zero', () => {
+  const zero = { trend: 0, momentum: 0, volume: 0, liquidity: 0, market: 0, signal: 0 }
+  expect(settingsSchema.safeParse({ ranking: zero }).success).toBe(false)
+  expect(settingsSchema.safeParse({ ranking: { ...zero, volume: 1 } }).success).toBe(true)
 })
 
 it('restores saved settings in a new session', async () => {

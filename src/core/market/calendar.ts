@@ -18,12 +18,16 @@ export function isTradingDay(date: string): boolean {
   return weekday !== 0 && weekday !== 6 && !holidays.has(date)
 }
 
-export function previousTradingDay(date: string): string {
+function findTradingDay(date: string, step: number): string {
   let time = Date.parse(date)
-  do time -= DAY_MS
+  do time += step
   while (!isTradingDay(toIsoDate(time)))
   return toIsoDate(time)
 }
+
+export const previousTradingDay = (date: string) => findTradingDay(date, -DAY_MS)
+
+export const nextTradingDay = (date: string) => findTradingDay(date, DAY_MS)
 
 export function countTradingDays(after: string, until: string): number {
   let count = 0

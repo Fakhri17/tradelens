@@ -10,7 +10,7 @@ import { LQ45_SCOPE, useBacktestStore } from '@/stores/backtest'
 import { shortSettings, stockWithSignal } from './backtestFixture'
 
 const fetchMock = vi.fn<typeof fetch>()
-const codeOf = (input: Parameters<typeof fetch>[0]) => String(input).slice(-4)
+const codeOf = (input: Parameters<typeof fetch>[0]) => String(input).split('=')[1]!
 const stock = (code: string): MarketData =>
   stockWithSignal(
     Array.from({ length: 12 }, () => [1050, 1050, 1050, 1050]),
@@ -82,6 +82,30 @@ describe('loading', () => {
     await pending
     expect(store).toMatchObject({ run: null, progress: null })
     expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(5)
+  })
+})
+
+describe('the IHSG filter', () => {
+  const settings = {
+    ...shortSettings,
+    general: { ...shortSettings.general, rejectBearishMarket: true },
+  }
+
+  it('asks for the index only when the filter is on', async () => {
+    const store = useBacktestStore()
+    await store.start('BBCA', shortSettings)
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(['/api/saham?kode=BBCA'])
+    await store.start('BBCA', settings)
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/saham?kode=COMPOSITE', expect.anything())
+    expect(store.run).not.toBeNull()
+  })
+
+  it('does not run without the index', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'))
+    const store = useBacktestStore()
+    await store.start('BBCA', settings)
+    expect(store).toMatchObject({ run: null, progress: null })
+    expect(store.error).toContain('IHSG')
   })
 })
 

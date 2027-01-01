@@ -19,6 +19,7 @@ export const settingsSchema = z.object({
       buyFeePercent: decimal(0, 5, 0.15),
       sellFeePercent: decimal(0, 5, 0.25),
       slippageTicks: integer(0, 10, 1),
+      rejectBearishMarket: z.boolean().default(false),
     })
     .prefault({}),
   swing: z
@@ -44,6 +45,20 @@ export const settingsSchema = z.object({
     .object({
       capitalPerStockMillion: decimal(1, 100_000, 10),
       maxDrawdownPercent: decimal(1, 100, 20),
+    })
+    .prefault({}),
+  ranking: z
+    .object({
+      trend: decimal(0, 100, 25),
+      momentum: decimal(0, 100, 20),
+      volume: decimal(0, 100, 20),
+      liquidity: decimal(0, 100, 10),
+      market: decimal(0, 100, 10),
+      signal: decimal(0, 100, 15),
+    })
+    .refine((weights) => Object.values(weights).some((weight) => weight > 0), {
+      path: ['trend'],
+      message: 'Minimal satu bobot harus lebih dari 0.',
     })
     .prefault({}),
 })

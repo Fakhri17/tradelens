@@ -1,10 +1,14 @@
 import { z } from 'zod'
 
+import { INDEX_CODE } from '../config/stocks'
+
 export const stockCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{4}$/)
+
+export const marketCodeSchema = z.literal(INDEX_CODE).or(stockCodeSchema)
 
 const priceSchema = z.number().positive()
 
@@ -33,7 +37,7 @@ const corporateActionSchema = z.discriminatedUnion('type', [
 ])
 
 export const marketDataSchema = z.object({
-  code: stockCodeSchema,
+  code: marketCodeSchema,
   name: z.string(),
   source: z.string(),
   marketTime: z.iso.datetime(),

@@ -4,58 +4,20 @@ import { RouterLink } from 'vue-router'
 
 import { getMinimumCandles, type SwingSignal } from '@/core/strategies/swing'
 import type { Settings } from '@/schemas/settings'
-import {
-  formatDate,
-  formatNumber,
-  formatPercent,
-  formatRatio,
-  formatRupiah,
-  formatRupiahWords,
-  formatSignedPercent,
-} from '@/utils/format'
+import { formatDate, formatPercent, formatRupiah, formatSignedPercent } from '@/utils/format'
+import SwingCriteria from './SwingCriteria.vue'
+import TradingPlan from './TradingPlan.vue'
 
-const { code, signal, settings, candleCount } = defineProps<{
+const { code, signal, settings, candleCount, now } = defineProps<{
   code: string
   signal: SwingSignal
   settings: Settings
   candleCount: number
+  now: number
 }>()
 
-const criteria = computed(() => {
-  if (!('criteria' in signal)) return []
-  const { general, swing } = settings
-  const { candle, indicators, previousRsi } = signal
-  const fast = `EMA ${swing.emaFast}`
-  const slow = `EMA ${swing.emaSlow}`
-  return [
-    {
-      label: `Harga tutup di atas ${slow}`,
-      value: `${formatNumber(candle.close)}, ${slow} ${formatNumber(indicators.emaSlow ?? 0)}`,
-      passed: signal.criteria.closeAboveEmaSlow,
-    },
-    {
-      label: `${fast} di atas ${slow}`,
-      value: `${fast} ${formatNumber(indicators.emaFast ?? 0)}`,
-      passed: signal.criteria.emaFastAboveEmaSlow,
-    },
-    {
-      label: `RSI ${swing.rsiPeriod} baru naik melewati ${formatNumber(swing.rsiLevel)}`,
-      value: `dari ${formatNumber(previousRsi)} ke ${formatNumber(indicators.rsi ?? 0)}`,
-      passed: signal.criteria.rsiCrossover,
-    },
-    {
-      label: `Volume lebih dari ${formatNumber(swing.volumeMultiplier)} kali rata-rata ${swing.volumePeriod} hari`,
-      value: `${formatRatio(indicators.relativeVolume ?? 0)} kali`,
-      passed: signal.criteria.volumeAboveAverage,
-    },
-    {
-      label: `Nilai transaksi harian minimal Rp ${formatNumber(general.minAverageValueBillion)} miliar`,
-      value: `rata-rata ${formatRupiahWords(indicators.averageValue ?? 0)}`,
-      passed: signal.criteria.liquidity,
-    },
-  ]
-})
-const passedCount = computed(() => criteria.value.filter(({ passed }) => passed).length)
+const criteria = computed(() => ('criteria' in signal ? Object.values(signal.criteria) : []))
+const passedCount = computed(() => criteria.value.filter(Boolean).length)
 
 const otherIndicators = computed(() => {
   if (!('criteria' in signal)) return []
@@ -100,22 +62,16 @@ const otherIndicators = computed(() => {
         {{ formatDate(signal.candle.date) }}.
       </p>
 
+      <TradingPlan
+        v-if="signal.status === 'met'"
+        class="mt-4"
+        :signal="signal"
+        :settings="settings"
+        :now="now"
+      />
+
       <div class="mt-3 grid gap-x-10 gap-y-6 md:grid-cols-[3fr_2fr]">
-        <ul class="border-t border-line">
-          <li
-            v-for="criterion in criteria"
-            :key="criterion.label"
-            class="flex items-baseline justify-between gap-4 border-b border-line py-2"
-          >
-            <span>
-              {{ criterion.label }}
-              <span class="block text-sm text-muted">{{ criterion.value }}</span>
-            </span>
-            <span class="font-semibold" :class="criterion.passed ? 'text-up' : 'text-down'">
-              {{ criterion.passed ? 'Lolos' : 'Gagal' }}
-            </span>
-          </li>
-        </ul>
+        <SwingCriteria :signal="signal" :settings="settings" />
         <dl class="border-t border-line">
           <div
             v-for="indicator in otherIndicators"

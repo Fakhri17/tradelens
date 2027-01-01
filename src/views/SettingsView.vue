@@ -35,6 +35,11 @@ const sections = [
         label: 'Slippage, dalam fraksi harga',
         hint: 'Selisih harga saat order terisi. 1 berarti beli dan jual masing-masing lebih buruk satu fraksi.',
       },
+      {
+        key: 'rejectBearishMarket',
+        label: 'Tolak sinyal saat IHSG Bearish',
+        hint: 'Berlaku untuk screener, sinyal saham, dan backtest. Kalau data IHSG tidak ada, sinyal juga ditolak.',
+      },
     ],
   },
   {
@@ -109,12 +114,48 @@ const sections = [
       },
     ],
   },
+  {
+    key: 'ranking',
+    title: 'Bobot skor screener',
+    fields: [
+      {
+        key: 'trend',
+        label: 'Tren',
+        hint: 'Seberapa jauh harga di atas EMA lambat.',
+      },
+      {
+        key: 'momentum',
+        label: 'Momentum',
+        hint: 'Seberapa besar RSI naik dalam sehari.',
+      },
+      {
+        key: 'volume',
+        label: 'Volume',
+        hint: 'Seberapa ramai dibanding rata-ratanya.',
+      },
+      {
+        key: 'liquidity',
+        label: 'Likuiditas',
+        hint: 'Seberapa besar nilai transaksi hariannya.',
+      },
+      {
+        key: 'market',
+        label: 'Kondisi pasar',
+        hint: 'Kondisi IHSG. Nilainya sama untuk semua saham di hari yang sama.',
+      },
+      {
+        key: 'signal',
+        label: 'Kualitas sinyal',
+        hint: 'Berapa banyak syarat Swing yang lolos.',
+      },
+    ],
+  },
 ]
 
 const store = useSettingsStore()
 const { settings } = storeToRefs(store)
 
-const draft = ref<Record<string, Record<string, number | ''>>>({})
+const draft = ref<Record<string, Record<string, number | boolean | ''>>>({})
 const errors = ref<Record<string, string>>({})
 const message = ref('')
 
@@ -151,7 +192,7 @@ function reset() {
 <template>
   <h1 class="text-2xl font-bold">Pengaturan</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Dipakai untuk menghitung sinyal dan backtest, dan disimpan di browser ini saja.
+    Dipakai untuk menghitung sinyal, skor, dan backtest, dan disimpan di browser ini saja.
   </p>
 
   <form class="mt-8 max-w-2xl" novalidate @submit.prevent="submit">
@@ -163,7 +204,7 @@ function reset() {
         class="grid items-center gap-x-6 gap-y-2 border-b border-line py-3 sm:grid-cols-[1fr_8rem]"
       >
         <div>
-          <label :for="`${section.key}.${field.key}`" class="font-semibold">{{
+          <label :for="`${section.key}.${field.key}`" class="cursor-pointer font-semibold">{{
             field.label
           }}</label>
           <p :id="`${section.key}.${field.key}.hint`" class="text-sm text-muted">
@@ -178,6 +219,15 @@ function reset() {
           </p>
         </div>
         <input
+          v-if="typeof draft[section.key]![field.key] === 'boolean'"
+          :id="`${section.key}.${field.key}`"
+          v-model="draft[section.key]![field.key]"
+          type="checkbox"
+          :aria-describedby="`${section.key}.${field.key}.hint`"
+          class="size-11 accent-accent sm:justify-self-end"
+        />
+        <input
+          v-else
           :id="`${section.key}.${field.key}`"
           v-model.number="draft[section.key]![field.key]"
           type="number"

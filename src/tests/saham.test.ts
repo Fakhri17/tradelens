@@ -39,3 +39,10 @@ it('does not cache an unknown stock', async () => {
   expect(response.status).toBe(404)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
 })
+
+it('returns the IHSG index under its BEI code', async () => {
+  fetchMock.mockResolvedValue(Response.json(chartPayload([validRow], { symbol: '^JKSE' })))
+  const response = await call('?kode=COMPOSITE')
+  expect(marketDataSchema.parse(await response.json()).code).toBe('COMPOSITE')
+  expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/chart/%5EJKSE?')
+})

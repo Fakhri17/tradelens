@@ -4,12 +4,14 @@ import { defineStore } from 'pinia'
 import { lq45 } from '@/config/stocks'
 import type { Period } from '@/core/backtest/execution'
 import { runSwingBacktest, splitPeriod, type PeriodResult } from '@/core/backtest/runBacktest'
+import type { MarketConditions } from '@/core/market/condition'
 import { getMinimumCandles } from '@/core/strategies/swing'
 import { readBacktestRecords, saveBacktestRecord } from '@/repositories/backtestRepository'
 import { loadMarketDataBatch, type LoadFailure } from '@/repositories/marketRepository'
 import type { BacktestRecord } from '@/schemas/backtest'
 import type { MarketData } from '@/schemas/market'
 import type { Settings } from '@/schemas/settings'
+import { useMarketStore } from './market'
 
 export const LQ45_SCOPE = 'LQ45'
 
@@ -18,6 +20,7 @@ interface BacktestRun {
   settings: Settings
   datasets: MarketData[]
   failures: LoadFailure[]
+  conditions: MarketConditions
   periods: { inSample: Period; outOfSample: Period }
   inSample: PeriodResult
   outOfSample: PeriodResult | null
@@ -42,6 +45,16 @@ export const useBacktestStore = defineStore('backtest', () => {
     error.value = null
     progress.value = { done: 0, total: codes.length }
 
+    const market = useMarketStore()
+    if (settings.general.rejectBearishMarket) await market.loadIndex()
+    if (isCancelled()) return
+    const { conditions, index } = market
+    if (settings.general.rejectBearishMarket && !index) {
+      progress.value = null
+      error.value = `Filter IHSG aktif, tapi data IHSG tidak bisa diambil. ${market.indexError}`
+      return
+    }
+
     const { datasets, failures } = await loadMarketDataBatch(
       codes,
       (done) => {
@@ -53,7 +66,7 @@ export const useBacktestStore = defineStore('backtest', () => {
 
     progress.value = null
     const periods = splitPeriod(datasets)
-    const inSample = periods && runSwingBacktest(datasets, settings, periods.inSample)
+    const inSample = periods && runSwingBacktest(datasets, settings, periods.inSample, conditions)
     if (!periods || !inSample?.firstTestedDate) {
       const minimum = getMinimumCandles(settings.swing)
       error.value =
@@ -61,7 +74,16 @@ export const useBacktestStore = defineStore('backtest', () => {
         `Riwayat harganya terlalu pendek. Uji baru bisa dimulai setelah ${minimum} hari bursa.`
       return
     }
-    run.value = { scope, settings, datasets, failures, periods, inSample, outOfSample: null }
+    run.value = {
+      scope,
+      settings,
+      datasets,
+      failures,
+      conditions,
+      periods,
+      inSample,
+      outOfSample: null,
+    }
   }
 
   function cancel() {
@@ -72,8 +94,8 @@ export const useBacktestStore = defineStore('backtest', () => {
   async function testOutOfSample() {
     const current = run.value
     if (!current || current.outOfSample) return
-    const { scope, settings, datasets, periods, inSample } = current
-    const outOfSample = runSwingBacktest(datasets, settings, periods.outOfSample)
+    const { scope, settings, datasets, conditions, periods, inSample } = current
+    const outOfSample = runSwingBacktest(datasets, settings, periods.outOfSample, conditions)
     run.value = { ...current, outOfSample }
 
     const record: BacktestRecord = {

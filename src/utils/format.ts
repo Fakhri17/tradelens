@@ -1,3 +1,5 @@
+import type { MarketCondition } from '@/core/market/condition'
+
 const LOCALE = 'id-ID'
 const TIME_ZONE = 'Asia/Jakarta'
 
@@ -44,6 +46,14 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
   timeZone: TIME_ZONE,
 })
 
+const conditionLabels: Record<MarketCondition, string> = {
+  bullish: 'Bullish',
+  sideways: 'Sideways',
+  bearish: 'Bearish',
+  unknown: 'Tidak diketahui',
+}
+
+export const formatCondition = (condition: MarketCondition) => conditionLabels[condition]
 export const formatNumber = (value: number) => number.format(value)
 export const formatRatio = (value: number) => ratio.format(value)
 export const formatCompact = (value: number) => compact.format(value)

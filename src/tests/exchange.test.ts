@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { autoRejectionRules, holidayCalendars, tickSizes } from '@/config/exchange'
-import { lq45 } from '@/config/stocks'
-import { isTradingDay, previousTradingDay, toJakartaDate } from '@/core/market/calendar'
+import { getSector, lq45, sectorList } from '@/config/stocks'
+import {
+  isTradingDay,
+  nextTradingDay,
+  previousTradingDay,
+  toJakartaDate,
+} from '@/core/market/calendar'
 import { stockCodeSchema } from '@/schemas/market'
 
 const DAY_MS = 86_400_000
@@ -35,8 +40,9 @@ describe('trading calendar', () => {
     ['2027-01-06', '2027-01-04'],
     ['2027-03-16', '2027-03-05'],
     ['2026-12-28', '2026-12-23'],
-  ])('finds the trading day before %s across holidays', (date, expected) => {
+  ])('finds the trading days next to %s across holidays', (date, expected) => {
     expect(previousTradingDay(date)).toBe(expected)
+    expect(nextTradingDay(expected)).toBe(date)
   })
 
   it('changes date at midnight in Jakarta', () => {
@@ -68,4 +74,10 @@ describe('price rules', () => {
 it('lists 45 different valid LQ45 codes', () => {
   expect(new Set(lq45.codes).size).toBe(45)
   expect(lq45.codes.every((code) => stockCodeSchema.safeParse(code).success)).toBe(true)
+})
+
+it('gives every LQ45 stock one sector', () => {
+  expect(lq45.codes.filter((code) => !getSector(code))).toEqual([])
+  const listed = Object.values(sectorList.sectors).flatMap((codes) => codes.split(' '))
+  expect(new Set(listed).size).toBe(listed.length)
 })

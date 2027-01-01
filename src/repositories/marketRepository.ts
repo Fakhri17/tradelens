@@ -40,8 +40,8 @@ export async function refreshMarketData(code: string): Promise<MarketData> {
   return data
 }
 
-async function loadMarketData(code: string): Promise<MarketData> {
-  const cached = await readCachedMarketData(code)
+export async function loadMarketData(code: string, { refresh = false } = {}): Promise<MarketData> {
+  const cached = refresh ? null : await readCachedMarketData(code)
   return cached && isCacheFresh(cached, Date.now()) ? cached : refreshMarketData(code)
 }
 
@@ -49,6 +49,7 @@ export async function loadMarketDataBatch(
   codes: string[],
   onProgress: (done: number) => void,
   isCancelled: () => boolean,
+  options?: { refresh: boolean },
 ): Promise<{ datasets: MarketData[]; failures: LoadFailure[] }> {
   const queue = [...codes]
   const loaded = new Map<string, MarketData>()
@@ -58,7 +59,7 @@ export async function loadMarketDataBatch(
     while (queue.length && !isCancelled()) {
       const code = queue.shift()!
       try {
-        loaded.set(code, await loadMarketData(code))
+        loaded.set(code, await loadMarketData(code, options))
       } catch (error) {
         failures.push({ code, message: error instanceof Error ? error.message : String(error) })
       }

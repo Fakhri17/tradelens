@@ -1,4 +1,4 @@
-import { stockCodeSchema } from '../../src/schemas/market'
+import { marketCodeSchema } from '../../src/schemas/market'
 import { fetchMarketData, MarketDataError } from '../../src/services/providers/yahoo'
 
 const errors = {
@@ -28,7 +28,7 @@ function respondError(code: keyof typeof errors) {
 }
 
 export default async function handler(request: Request): Promise<Response> {
-  const code = stockCodeSchema.safeParse(new URL(request.url).searchParams.get('kode'))
+  const code = marketCodeSchema.safeParse(new URL(request.url).searchParams.get('kode'))
   if (!code.success) return respondError('INVALID_CODE')
 
   try {

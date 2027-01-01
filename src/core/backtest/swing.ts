@@ -3,8 +3,9 @@ import type { Settings } from '../../schemas/settings'
 import { computeIndicators, type IndicatorRow } from '../indicators/indicators'
 import { countTradingDays, previousTradingDay } from '../market/calendar'
 import { getClosedCandles } from '../market/dataStatus'
-import { getPriceLimits, roundToTick } from '../market/priceRules'
-import { evaluateSwing, getMinimumCandles, isSwingMet } from '../strategies/swing'
+import type { MarketConditions } from '../market/condition'
+import { getPriceLimits } from '../market/priceRules'
+import { evaluateSwing, getMinimumCandles, getSwingLevels, isSwingMet } from '../strategies/swing'
 import { simulateBuyAndHold } from './buyAndHold'
 import {
   executeBuy,
@@ -90,11 +91,8 @@ function simulateTrade(
   const shares = getAffordableShares(entry.fill, budget, general.buyFeePercent)
   if (shares === 0) return 'tooExpensive'
 
-  const stop = roundToTick(entry.fill.minus(atr! * swing.stopAtrMultiplier), 'down')
-  const target = roundToTick(entry.fill.plus(entry.fill.minus(stop).times(swing.riskReward)), 'up')
   const plan: ExitPlan = {
-    stop: stop.toNumber(),
-    target: target.toNumber(),
+    ...getSwingLevels(entry.fill, atr!, swing),
     maxHoldingDays: swing.maxHoldingDays,
     isStopMissed: false,
   }
@@ -137,6 +135,7 @@ export function backtestStock(
   data: MarketData,
   settings: Settings,
   { from, to }: Period,
+  conditions: MarketConditions,
 ): StockBacktest {
   const candles = getClosedCandles(data)
   const indicators = computeIndicators(candles, settings.swing)
@@ -149,7 +148,7 @@ export function backtestStock(
   const skipped: SkippedSignal[] = []
 
   for (let index = start; index <= last; index++) {
-    const criteria = evaluateSwing(candles, indicators, index, settings)
+    const criteria = evaluateSwing(candles, indicators, index, settings, conditions)
     if (!criteria || !isSwingMet(criteria)) continue
 
     const result = simulateTrade(data, candles, index, last, indicators[index]!, settings)

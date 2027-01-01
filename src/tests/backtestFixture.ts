@@ -1,5 +1,6 @@
 import type { Position } from '@/core/backtest/execution'
 import { isTradingDay } from '@/core/market/calendar'
+import type { MarketConditions } from '@/core/market/condition'
 import type { Candle, MarketData } from '@/schemas/market'
 import { settingsSchema, type Settings } from '@/schemas/settings'
 
@@ -8,6 +9,8 @@ type Prices = [open: number, high: number, low: number, close: number, volume?: 
 export const TRADING_DATES = Array.from({ length: 60 }, (_, index) =>
   new Date(Date.UTC(2026, 10, 2 + index)).toISOString().slice(0, 10),
 ).filter(isTradingDay)
+
+export const NO_CONDITIONS: MarketConditions = new Map()
 
 // Short periods, so nine candles are enough for a signal.
 export const shortSettings: Settings = settingsSchema.parse({

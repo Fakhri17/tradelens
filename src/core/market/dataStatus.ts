@@ -14,11 +14,14 @@ function getActiveTimes(now: number) {
   return times && now >= times.morning.start && now < times.settledAt ? times : null
 }
 
-export function isStale(data: MarketData, now: number): boolean {
+export function getLastSettledDate(now: number): string {
   const today = toJakartaDate(now)
   const settledAt = getTradingTimes(today)?.settledAt
-  const lastSettledDate =
-    settledAt !== undefined && now >= settledAt ? today : previousTradingDay(today)
+  return settledAt !== undefined && now >= settledAt ? today : previousTradingDay(today)
+}
+
+export function isStale(data: MarketData, now: number): boolean {
+  const lastSettledDate = getLastSettledDate(now)
   const lastCandleDate = data.candles.at(-1)?.date ?? ''
 
   const wasTakenBeforeClose = lastCandleDate === lastSettledDate && data.isLastCandleProvisional

@@ -38,15 +38,19 @@ const isVerified = [tickSizes, ...autoRejectionRules, ...holidayCalendars].every
   ({ verified }) => verified,
 )
 
+// Ranking weights only order the screener, they never change a backtest.
+const toComparable = ({ general, swing, backtest }: Settings) =>
+  JSON.stringify([general, swing, backtest])
+
 const isOutdated = computed(
-  () => run.value && JSON.stringify(run.value.settings) !== JSON.stringify(settings.value),
+  () => run.value && toComparable(run.value.settings) !== toComparable(settings.value),
 )
 const earlierTests = computed(() => {
   const current = run.value
   if (!current) return 0
-  const used = JSON.stringify(current.settings)
+  const used = toComparable(current.settings)
   return records.value.filter(
-    (record) => record.scope === current.scope && JSON.stringify(record.settings) !== used,
+    (record) => record.scope === current.scope && toComparable(record.settings) !== used,
   ).length
 })
 const shownResult = computed(() => {
@@ -85,6 +89,7 @@ function describeSettings({ general, swing, backtest }: Settings) {
     `RSI ${swing.rsiPeriod} melewati ${format(swing.rsiLevel)}`,
     `volume di atas ${format(swing.volumeMultiplier)} kali rata-rata ${swing.volumePeriod} hari`,
     `nilai transaksi minimal Rp ${format(general.minAverageValueBillion)} miliar`,
+    general.rejectBearishMarket ? 'ditolak saat IHSG Bearish' : 'tanpa filter IHSG',
     `stop ${format(swing.stopAtrMultiplier)} kali ATR ${swing.atrPeriod}`,
     `target ${format(swing.riskReward)} kali jarak stop`,
     `maksimal ${swing.maxHoldingDays} hari`,

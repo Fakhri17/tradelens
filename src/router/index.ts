@@ -13,6 +13,18 @@ const router = createRouter({
       props: ({ params }) => ({ code: String(params.kode).toUpperCase() }),
     },
     {
+      path: '/screener',
+      name: 'screener',
+      component: () => import('@/views/ScreenerView.vue'),
+      meta: { title: 'Screener Swing' },
+    },
+    {
+      path: '/watchlist',
+      name: 'watchlist',
+      component: () => import('@/views/WatchlistView.vue'),
+      meta: { title: 'Watchlist' },
+    },
+    {
       path: '/backtest',
       name: 'backtest',
       component: () => import('@/views/BacktestView.vue'),

@@ -1,6 +1,7 @@
 import type { Metrics } from '../../schemas/backtest'
 import type { MarketData } from '../../schemas/market'
 import type { Settings } from '../../schemas/settings'
+import type { MarketConditions } from '../market/condition'
 import { getClosedCandles } from '../market/dataStatus'
 import { evaluatePositions, type EquityPoint } from '../metrics/metrics'
 import type { Period } from './execution'
@@ -41,10 +42,11 @@ export function runSwingBacktest(
   datasets: MarketData[],
   settings: Settings,
   period: Period,
+  conditions: MarketConditions,
 ): PeriodResult {
   const runs = datasets.map((data) => ({
     code: data.code,
-    ...backtestStock(data, settings, period),
+    ...backtestStock(data, settings, period, conditions),
   }))
   const allTrades = runs
     .flatMap(({ trades }) => trades)

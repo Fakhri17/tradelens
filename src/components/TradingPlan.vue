@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { getTradingPlan, type EvaluatedSignal } from '@/core/strategies/swing'
+import type { Settings } from '@/schemas/settings'
+import { formatDate, formatRupiah, formatSignedPercent } from '@/utils/format'
+
+const { signal, settings, now } = defineProps<{
+  signal: EvaluatedSignal
+  settings: Settings
+  now: number
+}>()
+
+const plan = computed(() => getTradingPlan(signal, settings, now))
+const values = computed(() => {
+  const { entry, stop, target } = plan.value
+  const change = (price: number) => formatSignedPercent(price / entry - 1)
+  return [
+    { label: 'Beli, perkiraan', value: formatRupiah(entry), detail: 'harga tutup terakhir' },
+    { label: 'Stop', value: formatRupiah(stop), detail: `${change(stop)}, batas rugi` },
+    { label: 'Target', value: formatRupiah(target), detail: `${change(target)}, mulai hari ke-2` },
+  ]
+})
+</script>
+
+<template>
+  <div>
+    <dl class="grid grid-cols-3 gap-x-4 sm:max-w-xl">
+      <div v-for="item in values" :key="item.label">
+        <dt class="text-sm text-muted">{{ item.label }}</dt>
+        <dd>
+          <span class="text-xl font-bold">{{ item.value }}</span>
+          <span class="block text-sm text-muted">{{ item.detail }}</span>
+        </dd>
+      </div>
+    </dl>
+    <p class="mt-2 max-w-prose">
+      Beli di harga buka {{ formatDate(plan.entryDate) }}, lalu hitung ulang: stop
+      {{ formatRupiah(plan.entry - plan.stop) }} di bawah harga beli Anda, target
+      {{ formatRupiah(plan.target - plan.entry) }} di atasnya. Jual paling lambat saat penutupan
+      hari bursa ke-{{ settings.swing.maxHoldingDays }}, dihitung dari hari beli.
+    </p>
+    <p v-if="plan.isEntryPassed" class="mt-2 max-w-prose font-semibold">
+      Jam buka {{ formatDate(plan.entryDate) }} sudah lewat. Membeli sekarang berarti tidak
+      mengikuti aturan yang diuji di backtest.
+    </p>
+  </div>
+</template>

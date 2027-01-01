@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PriceChart from '@/components/PriceChart.vue'
 import SwingSignal from '@/components/SwingSignal.vue'
+import WatchlistButton from '@/components/WatchlistButton.vue'
+import { useNow } from '@/composables/useNow'
 import { holidayCalendars, tradingHours } from '@/config/exchange'
 import { computeIndicators } from '@/core/indicators/indicators'
 import { getDataStatus } from '@/core/market/dataStatus'
@@ -22,7 +24,7 @@ import {
 const { code } = defineProps<{ code: string }>()
 
 const market = useMarketStore()
-const { data, error, isLoading } = storeToRefs(market)
+const { data, error, isLoading, index, indexError, conditions } = storeToRefs(market)
 const { settings } = storeToRefs(useSettingsStore())
 
 const lastCandle = computed(() => data.value?.candles.at(-1))
@@ -38,9 +40,7 @@ const changeColor = computed(() => {
 })
 const recentCandles = computed(() => data.value?.candles.slice(-20).reverse() ?? [])
 
-const now = ref(Date.now())
-const clock = setInterval(() => (now.value = Date.now()), 60_000)
-onBeforeUnmount(() => clearInterval(clock))
+const now = useNow()
 
 const status = computed(() => {
   if (!data.value || !lastCandle.value) return null
@@ -62,9 +62,12 @@ const status = computed(() => {
 const indicators = computed(() =>
   data.value ? computeIndicators(data.value.candles, settings.value.swing) : [],
 )
-const swingSignal = computed(
-  () => data.value && getSwingSignal(data.value, indicators.value, settings.value, now.value),
-)
+const needsIndex = computed(() => settings.value.general.rejectBearishMarket)
+const swingSignal = computed(() => {
+  const isIndexPending = needsIndex.value && !index.value && !indexError.value
+  if (!data.value || isIndexPending) return null
+  return getSwingSignal(data.value, indicators.value, settings.value, conditions.value, now.value)
+})
 const isCalendarVerified = [tradingHours, ...holidayCalendars].every(({ verified }) => verified)
 
 watch(
@@ -72,6 +75,7 @@ watch(
   (value) => market.load(value),
   { immediate: true },
 )
+watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: true })
 </script>
 
 <template>
@@ -91,14 +95,17 @@ watch(
           <strong class="text-ink">{{ status.label }}</strong> {{ status.detail }}
         </p>
       </div>
-      <button
-        type="button"
-        :disabled="isLoading"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
-        @click="market.load(code, { refresh: true })"
-      >
-        {{ isLoading ? 'Memuat ulang' : 'Muat ulang data' }}
-      </button>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <WatchlistButton :code="data.code" />
+        <button
+          type="button"
+          :disabled="isLoading"
+          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
+          @click="market.load(code, { refresh: true })"
+        >
+          {{ isLoading ? 'Memuat ulang' : 'Muat ulang data' }}
+        </button>
+      </div>
     </div>
 
     <p v-if="error" role="alert" class="mt-4 font-semibold text-down">
@@ -112,6 +119,7 @@ watch(
       :signal="swingSignal"
       :settings="settings"
       :candle-count="data.candles.length"
+      :now="now"
     />
 
     <section class="mt-10" aria-labelledby="chart-title">

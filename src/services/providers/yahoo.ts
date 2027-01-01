@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { CLOSE_GRACE_MINUTES } from '../../config/exchange'
+import { INDEX_CODE } from '../../config/stocks'
 import { toJakartaDate } from '../../core/market/calendar'
 import {
   candleSchema,
@@ -77,6 +78,8 @@ const chartSchema = z.object({
   }),
 })
 
+const toSymbol = (code: string) => (code === INDEX_CODE ? '^JKSE' : `${code}.JK`)
+
 const toDate = (seconds: number) => toJakartaDate(seconds * 1000)
 
 export function normalizeChart(payload: unknown, code: string, now = Date.now()): MarketData {
@@ -84,7 +87,7 @@ export function normalizeChart(payload: unknown, code: string, now = Date.now())
   if (!parsed.success) throw new MarketDataError('UPSTREAM_ERROR')
 
   const { meta, timestamp, indicators, events } = parsed.data.chart.result[0]
-  if (meta.symbol !== `${code}.JK`) throw new MarketDataError('UPSTREAM_ERROR')
+  if (meta.symbol !== toSymbol(code)) throw new MarketDataError('UPSTREAM_ERROR')
 
   const quote = indicators.quote[0]
   const adjClose = indicators.adjclose?.[0].adjclose ?? []
@@ -147,7 +150,7 @@ export function normalizeChart(payload: unknown, code: string, now = Date.now())
 async function requestChart(code: string): Promise<unknown> {
   try {
     const response = await fetch(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${code}.JK?range=2y&interval=1d&events=div%7Csplit`,
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(toSymbol(code))}?range=2y&interval=1d&events=div%7Csplit`,
       {
         headers: { 'User-Agent': 'Mozilla/5.0' },
         redirect: 'error',
