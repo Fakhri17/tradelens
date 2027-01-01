@@ -46,6 +46,14 @@ it('starts with the documented defaults', () => {
       stopPercent: 2,
       targetPercent: 3,
     },
+    bsjp: {
+      minutesBeforeClose: 30,
+      emaPeriod: 20,
+      volumePeriod: 20,
+      volumeMultiplier: 1.5,
+      minRangePositionPercent: 75,
+      rejectUpperLimit: true,
+    },
     backtest: { capitalPerStockMillion: 10, maxDrawdownPercent: 20 },
     ranking: { trend: 25, momentum: 20, volume: 20, liquidity: 10, market: 10, signal: 15 },
   })

@@ -27,7 +27,7 @@ const exitLabels: Record<ExitReason, string> = {
 const skipLabels: Record<SkipReason, string> = {
   noCandle: 'belum ada harga hari berikutnya di periode ini',
   suspended: 'tidak ada transaksi pada hari bursa berikutnya',
-  upperLimit: 'dibuka di batas atas harga (ARA), order beli dianggap tidak terisi',
+  upperLimit: 'harga di batas atas (ARA), order beli dianggap tidak terisi',
   gapUp: 'dibuka naik melebihi batas gap, order dibatalkan',
   tooExpensive: 'modal per saham tidak cukup untuk 1 lot',
 }
@@ -147,8 +147,8 @@ function formatRange(from: number | null, to: number | null) {
               <th scope="row" class="py-2 text-left">{{ trade.code }}</th>
               <td>{{ formatDate(trade.entryDate) }}</td>
               <td>{{ formatNumber(trade.entryPrice) }}</td>
-              <td>{{ formatNumber(trade.stop) }}</td>
-              <td>{{ formatNumber(trade.target) }}</td>
+              <td>{{ trade.stop === null ? 'Tidak ada' : formatNumber(trade.stop) }}</td>
+              <td>{{ trade.target === null ? 'Tidak ada' : formatNumber(trade.target) }}</td>
               <td>{{ trade.exitReason === 'open' ? 'Belum' : formatDate(trade.exitDate) }}</td>
               <td>{{ trade.exitReason === 'open' ? 'Belum' : formatNumber(trade.exitPrice) }}</td>
               <td>{{ formatNumber(trade.shares / SHARES_PER_LOT) }}</td>

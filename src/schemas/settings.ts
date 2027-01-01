@@ -52,6 +52,16 @@ export const settingsSchema = z.object({
       targetPercent: decimal(0.5, 30, 3),
     })
     .prefault({}),
+  bsjp: z
+    .object({
+      minutesBeforeClose: integer(5, 90, 30),
+      emaPeriod: integer(2, 150, 20),
+      volumePeriod: integer(2, 100, 20),
+      volumeMultiplier: decimal(0.1, 10, 1.5),
+      minRangePositionPercent: decimal(0, 100, 75),
+      rejectUpperLimit: z.boolean().default(true),
+    })
+    .prefault({}),
   backtest: z
     .object({
       capitalPerStockMillion: decimal(1, 100_000, 10),

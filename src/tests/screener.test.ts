@@ -87,6 +87,25 @@ describe('BPJS status', () => {
   })
 })
 
+describe('BSJP status', () => {
+  const screenAt = (time: string) => {
+    const now = Date.parse(`${SIGNAL_DATE}T${time}:00+07:00`)
+    const data = stockWithBpjsSignal([], {
+      isLastCandleProvisional: true,
+      marketTime: new Date(now - 10 * 60_000).toISOString(),
+    })
+    return screenStock('bsjp', 'TEST', data, shortSettings, NO_CONDITIONS, now)
+  }
+
+  it('has a result from the unfinished candle near the close only', () => {
+    expect(screenAt('15:40')).toMatchObject({
+      status: 'met',
+      signal: { candle: { date: SIGNAL_DATE } },
+    })
+    expect(screenAt('14:00')).toMatchObject({ status: 'unavailable', signal: null, score: null })
+  })
+})
+
 describe('score', () => {
   const only = (key: keyof Settings['ranking']) =>
     change({

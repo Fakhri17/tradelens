@@ -16,6 +16,7 @@ export const NO_CONDITIONS: MarketConditions = new Map()
 export const shortSettings: Settings = settingsSchema.parse({
   swing: { emaFast: 2, emaSlow: 3, rsiPeriod: 2, atrPeriod: 2, volumePeriod: 2 },
   bpjs: { emaPeriod: 2, volumePeriod: 2 },
+  bsjp: { emaPeriod: 2, volumePeriod: 2 },
 })
 
 const quiet: Prices = [1000, 1000, 1000, 1000, 20_000_000]
@@ -29,7 +30,7 @@ const beforeEntry: Prices[] = [
 
 export const SIGNAL_INDEX = beforeEntry.length - 1
 
-// Same length, but the last candle closes near its high on twice the volume: a BPJS signal.
+// Same length, but the last candle closes near its high on twice the volume: a BPJS and BSJP signal.
 const beforeBpjsEntry: Prices[] = [
   ...Array.from({ length: 8 }, () => quiet),
   [1000, 1050, 990, 1040, 40_000_000],
@@ -40,8 +41,10 @@ export const stockWithSignal = (
   overrides: Partial<MarketData> = {},
 ) => buildStock([...beforeEntry, ...afterSignal], overrides)
 
-export const stockWithBpjsSignal = (afterSignal: (Prices | null)[]) =>
-  buildStock([...beforeBpjsEntry, ...afterSignal])
+export const stockWithBpjsSignal = (
+  afterSignal: (Prices | null)[],
+  overrides: Partial<MarketData> = {},
+) => buildStock([...beforeBpjsEntry, ...afterSignal], overrides)
 
 function buildStock(history: (Prices | null)[], overrides: Partial<MarketData> = {}): MarketData {
   const candles = history.flatMap((prices, index): Candle[] => {

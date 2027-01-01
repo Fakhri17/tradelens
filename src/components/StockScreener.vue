@@ -7,6 +7,7 @@ import { useNow } from '@/composables/useNow'
 import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { getSector, sectorList } from '@/config/stocks'
 import { strategyLabels } from '@/config/strategies'
+import { toJakartaDate } from '@/core/market/calendar'
 import { getLastSettledDate } from '@/core/market/dataStatus'
 import {
   scoreLimits,
@@ -15,10 +16,12 @@ import {
   type ScreenerStatus,
   type SortKey,
 } from '@/core/screener/screener'
+import { getBsjpWindow } from '@/core/strategies/strategies'
 import { useMarketStore } from '@/stores/market'
 import { useScreenerStore } from '@/stores/screener'
 import { useSettingsStore } from '@/stores/settings'
 import { formatDate, formatNumber, formatRupiahWords } from '@/utils/format'
+import BsjpSchedule from './BsjpSchedule.vue'
 import MarketSummary from './MarketSummary.vue'
 import ScreenerItem from './ScreenerItem.vue'
 import StrategyPicker from './StrategyPicker.vue'
@@ -46,6 +49,14 @@ const minScore = ref<number | ''>('')
 const sortKey = ref<SortKey>('score')
 
 const settledDate = computed(() => getLastSettledDate(now.value))
+const isClosed = computed(
+  () => strategy.value === 'bsjp' && now.value < getBsjpWindow(settings.value, now.value).start,
+)
+const evaluatedAt = computed(() =>
+  strategy.value === 'bsjp'
+    ? `data sementara ${formatDate(toJakartaDate(now.value))}`
+    : `penutupan ${formatDate(settledDate.value)}`,
+)
 const isScanned = computed(() => codes.every((code) => stocks.value.has(code)))
 const rows = computed(() => {
   if (!isScanned.value) return []
@@ -80,9 +91,12 @@ const visibleRows = computed(() => {
 })
 
 const groups = computed(() => {
+  const strongClose =
+    'syarat lain belum. Sinyal muncul kalau harga tutup dekat harga tertinggi hari itu dengan volume yang ramai.'
   const waitingFor = {
     swing: `RSI masih di bawah ${formatNumber(settings.value.swing.rsiLevel)}. Sinyal muncul kalau RSI naik melewatinya dengan volume yang cukup.`,
-    bpjs: 'syarat lain belum. Sinyal muncul kalau harga tutup dekat harga tertinggi hari itu dengan volume yang ramai.',
+    bpjs: strongClose,
+    bsjp: strongClose,
   }
   const descriptions: { status: ScreenerStatus; title: string; detail: string }[] = [
     { status: 'met', title: 'Memenuhi kriteria', detail: 'Semua syarat lolos.' },
@@ -104,7 +118,7 @@ const groups = computed(() => {
     {
       status: 'unavailable',
       title: 'Data tidak tersedia',
-      detail: 'Harga terbaru tidak bisa diambil, jadi sinyal tidak dihitung.',
+      detail: 'Harga terbaru belum ada, jadi sinyal tidak dihitung.',
     },
   ]
   return descriptions
@@ -162,7 +176,12 @@ onBeforeUnmount(store.cancel)
       {{ progress ? 'Mengambil harga saham.' : isScanned ? 'Pemeriksaan selesai.' : '' }}
     </p>
 
-    <template v-if="isScanned">
+    <section v-if="isClosed" class="mt-4" aria-labelledby="closed-title">
+      <h2 id="closed-title" class="text-5xl font-bold tracking-tight">Belum waktunya</h2>
+      <BsjpSchedule class="mt-2" :settings :now />
+    </section>
+
+    <template v-else-if="isScanned">
       <p v-if="failedCodes.length && !progress" role="alert" class="mt-4 font-semibold text-down">
         Data {{ failedCodes.length }} saham gagal diambil: {{ failedCodes.join(', ') }}. Yang data
         sebelumnya masih berlaku tetap dihitung. Tekan Muat ulang data untuk mencoba lagi.
@@ -176,13 +195,12 @@ onBeforeUnmount(store.cancel)
         </h2>
         <p class="mt-2 max-w-prose">
           <template v-if="metCount">
-            Memenuhi semua syarat {{ strategyLabels[strategy].name }} pada penutupan
-            {{ formatDate(settledDate) }}, dari {{ evaluatedCount }} saham yang bisa dihitung.
+            Memenuhi semua syarat {{ strategyLabels[strategy].name }} pada {{ evaluatedAt }}, dari
+            {{ evaluatedCount }} saham yang bisa dihitung.
           </template>
           <template v-else-if="evaluatedCount">
             Tidak ada kandidat. Dari {{ evaluatedCount }} saham yang bisa dihitung, tidak ada yang
-            memenuhi semua syarat {{ strategyLabels[strategy].name }} pada penutupan
-            {{ formatDate(settledDate) }}.
+            memenuhi semua syarat {{ strategyLabels[strategy].name }} pada {{ evaluatedAt }}.
           </template>
           <template v-else>
             Tidak ada saham yang datanya cukup dan terbaru, jadi belum bisa disimpulkan.
@@ -306,8 +324,8 @@ onBeforeUnmount(store.cancel)
         <ul class="mt-2 list-disc space-y-1 pl-5">
           <li>
             Tren penuh kalau harga di atas EMA
-            {{ strategy === 'swing' ? settings.swing.emaSlow : settings.bpjs.emaPeriod }} sejauh
-            {{ scoreLimits.trendAtrDistance }} kali ATR.
+            {{ strategy === 'swing' ? settings.swing.emaSlow : settings[strategy].emaPeriod }}
+            sejauh {{ scoreLimits.trendAtrDistance }} kali ATR.
           </li>
           <li>Momentum penuh kalau RSI naik {{ scoreLimits.rsiRise }} poin dalam sehari.</li>
           <li>

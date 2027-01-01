@@ -37,8 +37,8 @@ export interface Trade extends Position {
   signalDate: string
   entryPrice: number
   exitPrice: number
-  stop: number
-  target: number
+  stop: number | null
+  target: number | null
   shares: number
   exitReason: ExitReason
 }
@@ -59,8 +59,8 @@ export interface StockBacktest {
 }
 
 interface ExitPlan {
-  stop: number
-  target: number
+  stop: number | null
+  target: number | null
   targetFromDay: number
   maxHoldingDays: number
   isStopMissed: boolean
@@ -68,7 +68,9 @@ interface ExitPlan {
 
 function findExit(candle: Candle, day: number, plan: ExitPlan) {
   const { open, high, low, close } = candle
-  const { stop, target, targetFromDay, maxHoldingDays, isStopMissed } = plan
+  const { targetFromDay, maxHoldingDays, isStopMissed } = plan
+  const stop = plan.stop ?? 0
+  const target = plan.target ?? Infinity
   const isTargetActive = day >= targetFromDay
   if (isStopMissed) return { reason: 'stop', price: open } as const
   if (day > maxHoldingDays) return { reason: 'time', price: open } as const
@@ -89,17 +91,20 @@ function simulateTrade(
   { general, backtest }: Settings,
 ): Trade | SkipReason {
   const signal = candles[signalIndex]!
-  const entryIndex = signalIndex + 1
-  const first = candles[entryIndex]
-  if (!first || entryIndex > last) return 'noCandle'
-  if (previousTradingDay(first.date) !== signal.date || first.volume === 0) return 'suspended'
+  const next = candles[signalIndex + 1]
+  if (!next || signalIndex + 1 > last) return 'noCandle'
+  const isNextTraded = previousTradingDay(next.date) === signal.date && next.volume > 0
+  if (!rules.entersAtClose && !isNextTraded) return 'suspended'
 
-  const entryLimits = getPriceLimits(first, signal.close)
-  if (entryLimits.upper.lte(first.open)) return 'upperLimit'
-  const gapPercent = new Decimal(first.open).div(signal.close).minus(1).times(100)
+  const entryIndex = rules.entersAtClose ? signalIndex : signalIndex + 1
+  const first = candles[entryIndex]!
+  const price = rules.entersAtClose ? first.close : first.open
+  const entryLimits = getPriceLimits(first, candles[entryIndex - 1]!.close)
+  if (entryLimits.upper.lte(price)) return 'upperLimit'
+  const gapPercent = new Decimal(price).div(signal.close).minus(1).times(100)
   if (gapPercent.gt(rules.maxGapPercent)) return 'gapUp'
 
-  const entry = executeBuy(first.open, entryLimits, general.slippageTicks)
+  const entry = executeBuy(price, entryLimits, general.slippageTicks)
   const budget = Math.min(
     backtest.capitalPerStockMillion * 1_000_000,
     indicators.averageValue! * MAX_SHARE_OF_DAILY_VALUE,
@@ -109,19 +114,19 @@ function simulateTrade(
 
   const plan: ExitPlan = {
     ...getLevels(rules, entry.fill, indicators),
-    targetFromDay: rules.targetFromDay,
     maxHoldingDays: rules.maxHoldingDays,
     isStopMissed: false,
   }
 
+  // Bought at the close, a position only takes up time and capital from the next day on.
   const marks: Position['marks'] = []
-  for (let index = entryIndex; ; index++) {
+  for (let index = signalIndex + 1; ; index++) {
     const candle = candles[index]!
     const day = 1 + countTradingDays(first.date, candle.date)
     const limits = getPriceLimits(candle, candles[index - 1]!.close)
     const isLocked = limits.lower.gte(candle.high)
     const found = candle.volume === 0 || isLocked ? null : findExit(candle, day, plan)
-    plan.isStopMissed ||= isLocked && candle.low <= plan.stop
+    plan.isStopMissed ||= isLocked && candle.low <= (plan.stop ?? 0)
 
     const exit = executeSell(found?.price ?? candle.close, limits, general.slippageTicks)
     const dividend = sumDividends(corporateActions, first.date, candle.date)

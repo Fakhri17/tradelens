@@ -115,6 +115,7 @@ it('runs and records the chosen strategy, next to a comparison of all', async ()
   expect(store.run?.comparison?.strategies.map(({ strategy }) => strategy)).toEqual([
     'swing',
     'bpjs',
+    'bsjp',
   ])
   await store.testOutOfSample()
   expect(await readBacktestRecords()).toMatchObject([{ strategy: 'bpjs', scope: 'BBCA' }])

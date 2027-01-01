@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { EvaluatedSignal } from '@/core/strategies/strategies'
+import { getIndicatorPeriods, type EvaluatedSignal } from '@/core/strategies/strategies'
 import type { CriterionName } from '@/core/strategies/strategy'
 import type { Settings } from '@/schemas/settings'
 import {
@@ -15,19 +15,21 @@ import {
 const { signal, settings } = defineProps<{ signal: EvaluatedSignal; settings: Settings }>()
 
 const rows = computed(() => {
-  const { general, swing, bpjs } = settings
+  const { general, swing } = settings
   const { strategy, candle, indicators, previousRsi, marketCondition, criteria } = signal
   const { volumePeriod, volumeMultiplier } = settings[strategy]
-  const fast = `EMA ${strategy === 'swing' ? swing.emaFast : bpjs.emaPeriod}`
+  const { minRangePositionPercent } = settings[strategy === 'bsjp' ? 'bsjp' : 'bpjs']
+  const price = strategy === 'bsjp' ? 'Harga sementara' : 'Harga tutup'
+  const fast = `EMA ${getIndicatorPeriods(strategy, settings).emaFast}`
   const slow = `EMA ${swing.emaSlow}`
   const close = formatNumber(candle.close)
   const emaFast = `${fast} ${formatNumber(indicators.emaFast ?? 0)}`
   const { rangePosition } = indicators
 
   const texts: Record<CriterionName, { label: string; value: string }> = {
-    closeAboveEmaFast: { label: `Harga tutup di atas ${fast}`, value: `${close}, ${emaFast}` },
+    closeAboveEmaFast: { label: `${price} di atas ${fast}`, value: `${close}, ${emaFast}` },
     closeAboveEmaSlow: {
-      label: `Harga tutup di atas ${slow}`,
+      label: `${price} di atas ${slow}`,
       value: `${close}, ${slow} ${formatNumber(indicators.emaSlow ?? 0)}`,
     },
     emaFastAboveEmaSlow: { label: `${fast} di atas ${slow}`, value: emaFast },
@@ -36,11 +38,15 @@ const rows = computed(() => {
       value: `dari ${formatNumber(previousRsi ?? 0)} ke ${formatNumber(indicators.rsi ?? 0)}`,
     },
     closeNearHigh: {
-      label: `Posisi penutupan minimal ${formatNumber(bpjs.minRangePositionPercent)}%`,
+      label: `${price} di posisi minimal ${formatNumber(minRangePositionPercent)}%`,
       value:
         rangePosition === null
           ? 'tidak bisa dihitung, harga tidak bergerak hari itu'
-          : `${formatPercent(rangePosition)}, 100% berarti tutup di harga tertinggi`,
+          : `${formatPercent(rangePosition)}, 100% berarti di harga tertinggi hari itu`,
+    },
+    belowUpperLimit: {
+      label: 'Belum menyentuh batas atas harga (ARA)',
+      value: `harga tertinggi hari itu ${formatNumber(candle.high)}`,
     },
     volumeAboveAverage: {
       label: `Volume lebih dari ${formatNumber(volumeMultiplier)} kali rata-rata ${volumePeriod} hari`,

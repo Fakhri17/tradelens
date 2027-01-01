@@ -18,7 +18,7 @@ const sections = [
       {
         key: 'maxDelayMinutes',
         label: 'Batas keterlambatan data, dalam menit',
-        hint: 'Saat bursa buka, data yang lebih lambat dari ini diberi label tertunda.',
+        hint: 'Saat bursa buka, data yang lebih lambat dari ini diberi label tertunda dan tidak dipakai untuk sinyal BSJP.',
       },
       {
         key: 'buyFeePercent',
@@ -38,7 +38,7 @@ const sections = [
       {
         key: 'rejectBearishMarket',
         label: 'Tolak sinyal saat IHSG Bearish',
-        hint: 'Berlaku untuk screener, sinyal saham, dan backtest. Kalau data IHSG tidak ada, sinyal juga ditolak.',
+        hint: 'Berlaku untuk screener, sinyal saham, dan backtest. Kalau data IHSG tidak ada, sinyal juga ditolak. BSJP memakai IHSG penutupan hari bursa sebelumnya.',
       },
     ],
   },
@@ -136,6 +136,42 @@ const sections = [
         key: 'targetPercent',
         label: 'Jarak target, dalam persen',
         hint: 'Target untung di atas harga beli. Kalau tidak kena, saham dijual saat penutupan.',
+      },
+    ],
+  },
+  {
+    key: 'bsjp',
+    title: 'BSJP, beli sore jual pagi',
+    fields: [
+      {
+        key: 'minutesBeforeClose',
+        label: 'Mulai dihitung, dalam menit sebelum bursa tutup',
+        hint: 'Makin dekat ke penutupan, makin mirip datanya dengan harga tutup, tapi makin sempit waktu untuk membeli.',
+      },
+      {
+        key: 'emaPeriod',
+        label: 'Periode EMA',
+        hint: 'Harga harus di atas rata-rata harga selama jumlah hari ini.',
+      },
+      {
+        key: 'minRangePositionPercent',
+        label: 'Posisi harga minimal, dalam persen',
+        hint: '100 berarti di harga tertinggi hari itu, 0 di harga terendah.',
+      },
+      {
+        key: 'volumePeriod',
+        label: 'Periode rata-rata volume dan nilai transaksi',
+        hint: 'Jumlah hari bursa yang dirata-rata.',
+      },
+      {
+        key: 'volumeMultiplier',
+        label: 'Pengali volume',
+        hint: 'Volume sementara hari itu harus lebih dari rata-rata dikali angka ini.',
+      },
+      {
+        key: 'rejectUpperLimit',
+        label: 'Tolak saham yang sudah menyentuh ARA',
+        hint: 'ARA adalah batas kenaikan harga dalam sehari. Di harga itu order beli sulit terisi.',
       },
     ],
   },

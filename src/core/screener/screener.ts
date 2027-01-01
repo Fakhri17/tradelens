@@ -85,7 +85,7 @@ export function screenStock(
   const indicators = computeStrategyIndicators(strategy, data.candles, settings)
   const signal = getSignal(strategy, data, indicators, settings, conditions, now)
   if (!('criteria' in signal)) {
-    return { ...empty, status: signal.status === 'stale' ? 'unavailable' : 'insufficient' }
+    return { ...empty, status: signal.status === 'insufficient' ? 'insufficient' : 'unavailable' }
   }
 
   const scoreParts = getScoreParts(signal, settings.ranking)

@@ -299,6 +299,102 @@ describe('BPJS', () => {
   })
 })
 
+describe('BSJP', () => {
+  const run = (
+    afterSignal: AfterSignal,
+    overrides: Parameters<typeof stockWithBpjsSignal>[1] = {},
+  ) =>
+    backtestStock(
+      'bsjp',
+      stockWithBpjsSignal(afterSignal, overrides),
+      shortSettings,
+      ALL,
+      NO_CONDITIONS,
+    )
+  const weak: AfterSignal[number] = [1060, 1070, 1000, 1010]
+
+  it('buys at the close of the signal day and sells at the next open', () => {
+    const { trades } = run([weak, flat])
+    expect(trades).toMatchObject([
+      {
+        signalDate: day(0),
+        entryDate: day(0),
+        exitDate: day(1),
+        entryPrice: 1045,
+        exitPrice: 1055,
+        stop: null,
+        target: null,
+        exitReason: 'time',
+        days: 2,
+      },
+    ])
+    expect(trades[0]!.grossProfit).toBe((1060 - 1040) * trades[0]!.shares)
+  })
+
+  it('takes the full loss of a gap down, because there is no stop', () => {
+    expect(run([[970, 1000, 968, 990], flat]).trades).toMatchObject([{ exitPrice: 968 }])
+  })
+
+  it.each<[string, AfterSignal]>([
+    ['was suspended', [null, weak, flat]],
+    ['had no trades', [[1040, 1040, 1040, 1040, 0], weak, flat]],
+    ['was locked at the lower limit', [[970, 970, 970, 970], weak, flat]],
+  ])('stays in the position when the next day %s', (_, afterSignal) => {
+    expect(run(afterSignal).trades).toMatchObject([
+      { entryDate: day(0), exitDate: day(2), exitPrice: 1055, days: 3 },
+    ])
+  })
+
+  it('does not count a signal on the last day, and keeps a trapped position open', () => {
+    expect(run([])).toMatchObject({ trades: [], skipped: [{ reason: 'noCandle' }] })
+    expect(run([[970, 970, 970, 970]]).trades).toMatchObject([{ exitReason: 'open' }])
+  })
+
+  it('does not buy at the upper limit when that filter is off', () => {
+    const settings = settingsSchema.parse({
+      ...shortSettings,
+      bsjp: { ...shortSettings.bsjp, rejectUpperLimit: false },
+    })
+    const limitUp: AfterSignal = [[1100, 1300, 1100, 1300, 90_000_000], flat]
+    const { skipped } = backtestStock(
+      'bsjp',
+      stockWithBpjsSignal(limitUp),
+      settings,
+      ALL,
+      NO_CONDITIONS,
+    )
+    expect(skipped).toMatchObject([{ reason: 'upperLimit', signalDate: day(1) }])
+  })
+
+  it('receives a dividend that goes ex overnight', () => {
+    const dividend = { type: 'dividend' as const, date: day(1), amount: 10 }
+    const [trade] = run([weak, flat], { corporateActions: [dividend] }).trades
+    expect(trade!.grossProfit).toBe((1060 - 1040 + 10) * trade!.shares)
+  })
+
+  it('reuses the same money for a new trade on the evening of the sale', () => {
+    const again: AfterSignal = [
+      [1045, 1100, 1040, 1095, 90_000_000],
+      [1110, 1110, 1000, 1005],
+      flat,
+    ]
+    const { trades, metrics } = runBacktest(
+      'bsjp',
+      [stockWithBpjsSignal(again)],
+      shortSettings,
+      ALL,
+      NO_CONDITIONS,
+    )
+    expect(trades.map(({ entryDate, exitDate }) => [entryDate, exitDate])).toEqual([
+      [day(0), day(1)],
+      [day(1), day(2)],
+    ])
+    const firstLoss = Math.max(0, -trades[0]!.netProfit)
+    expect(metrics.capital).toBeCloseTo(10_000_000 + firstLoss, 6)
+    expect(metrics.exposure).toBeLessThanOrEqual(1)
+  })
+})
+
 it('compares strategies from the same first date', () => {
   const data = [stockWithSignal(flatDays(12))]
   const comparison = compareStrategies(data, shortSettings, ALL, NO_CONDITIONS)
@@ -310,6 +406,7 @@ it('compares strategies from the same first date', () => {
     strategies: [
       { strategy: 'swing', metrics: { trades: 1 } },
       { strategy: 'bpjs', metrics: { trades: 0 } },
+      { strategy: 'bsjp', metrics: { trades: 0 } },
     ],
     buyAndHold: { trades: 1 },
   })

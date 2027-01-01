@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { nextTradingDay } from '@/core/market/calendar'
 import { getTradingPlan, type EvaluatedSignal } from '@/core/strategies/strategies'
 import type { Settings } from '@/schemas/settings'
-import { formatDate, formatRupiah, formatSignedPercent } from '@/utils/format'
+import { formatDate, formatDateTime, formatRupiah, formatSignedPercent } from '@/utils/format'
 
 const { signal, settings, now } = defineProps<{
   signal: EvaluatedSignal
@@ -13,7 +14,13 @@ const { signal, settings, now } = defineProps<{
 
 const plan = computed(() => getTradingPlan(signal, settings, now))
 const values = computed(() => {
-  const { entry, stop, target, targetFromDay } = plan.value
+  const { entryDate, entry, stop, target, targetFromDay } = plan.value
+  if (stop === null || target === null) {
+    return [
+      { label: 'Beli, perkiraan', value: formatRupiah(entry), detail: 'harga sementara' },
+      { label: 'Jual', value: formatDate(nextTradingDay(entryDate)), detail: 'di harga buka' },
+    ]
+  }
   const targetStart = targetFromDay > 1 ? `, mulai hari ke-${targetFromDay}` : ''
   const change = (price: number) => formatSignedPercent(price / entry - 1)
   return [
@@ -35,7 +42,19 @@ const values = computed(() => {
         </dd>
       </div>
     </dl>
-    <p class="mt-2 max-w-prose">
+    <template v-if="plan.stop === null || plan.target === null">
+      <p class="mt-2 max-w-prose">
+        <strong>DATA SEMENTARA</strong> {{ formatDateTime(signal.marketTime) }}. Harga, volume, dan
+        sinyalnya masih bisa berubah sampai bursa tutup. Periksa lagi harga di broker sebelum
+        membeli.
+      </p>
+      <p class="mt-2 max-w-prose">
+        Tidak ada stop, karena saham tidak bisa dijual selama bursa tutup. Kalau dibuka turun,
+        ruginya langsung sebesar itu. Pembukaan terburuk saham ini dalam sekitar 2 tahun terakhir:
+        {{ formatSignedPercent(signal.worstOpeningGap) }} dari penutupan sebelumnya.
+      </p>
+    </template>
+    <p v-else class="mt-2 max-w-prose">
       Beli di harga buka {{ formatDate(plan.entryDate)
       }}<template v-if="plan.highestEntry !== null"
         >, batal kalau dibuka di atas {{ formatRupiah(plan.highestEntry) }}</template

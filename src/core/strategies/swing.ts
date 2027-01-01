@@ -35,9 +35,12 @@ export const swing: Strategy = {
     Boolean(closeAboveEmaSlow && emaFastAboveEmaSlow) && rsi !== null && rsi <= swing.rsiLevel,
 
   getTradeRules: ({ swing }) => ({
-    getStop: (entry, { atr }) => entry.minus(atr! * swing.stopAtrMultiplier),
-    getTarget: (entry, stop) => entry.plus(entry.minus(stop).times(swing.riskReward)),
-    targetFromDay: 2,
+    entersAtClose: false,
+    levels: {
+      getStop: (entry, { atr }) => entry.minus(atr! * swing.stopAtrMultiplier),
+      getTarget: (entry, stop) => entry.plus(entry.minus(stop).times(swing.riskReward)),
+      targetFromDay: 2,
+    },
     maxHoldingDays: swing.maxHoldingDays,
     maxGapPercent: Infinity,
   }),

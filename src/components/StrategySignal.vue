@@ -6,7 +6,14 @@ import { strategyLabels } from '@/config/strategies'
 import { getMinimumCandles, type Signal } from '@/core/strategies/strategies'
 import type { Settings } from '@/schemas/settings'
 import type { StrategyName } from '@/schemas/strategy'
-import { formatDate, formatPercent, formatRupiah, formatSignedPercent } from '@/utils/format'
+import {
+  formatDate,
+  formatDateTime,
+  formatPercent,
+  formatRupiah,
+  formatSignedPercent,
+} from '@/utils/format'
+import BsjpSchedule from './BsjpSchedule.vue'
 import StrategyCriteria from './StrategyCriteria.vue'
 import StrategyPicker from './StrategyPicker.vue'
 import TradingPlan from './TradingPlan.vue'
@@ -66,11 +73,20 @@ const otherIndicators = computed(() => {
       Data tidak mencukupi. Butuh minimal {{ getMinimumCandles(strategy, settings) }} hari bursa
       yang ada transaksinya, baru tersedia {{ candleCount }}.
     </p>
+    <BsjpSchedule v-else-if="signal.status === 'closed'" class="mt-1" :settings :now />
+    <p v-else-if="signal.status === 'delayed'" class="mt-1 max-w-prose">
+      Data terlambat lebih dari {{ settings.general.maxDelayMinutes }} menit, jadi sinyal BSJP tidak
+      dihitung. Muat ulang data, atau tunggu sumbernya memperbarui harga.
+    </p>
 
     <template v-if="'criteria' in signal">
       <p class="mt-1">
         <strong> {{ statusLabels[signal.status] }}</strong>, {{ passedCount }} dari
-        {{ criteria.length }} syarat lolos pada penutupan {{ formatDate(signal.candle.date) }}.
+        {{ criteria.length }} syarat lolos pada
+        <template v-if="signal.strategy === 'bsjp'">
+          <strong>DATA SEMENTARA</strong> {{ formatDateTime(signal.marketTime) }}.
+        </template>
+        <template v-else>penutupan {{ formatDate(signal.candle.date) }}.</template>
       </p>
 
       <TradingPlan

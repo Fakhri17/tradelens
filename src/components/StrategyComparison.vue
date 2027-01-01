@@ -48,7 +48,8 @@ const rows: { label: string; value: (metrics: Metrics) => string }[] = [
     <p class="mt-1 max-w-prose text-sm text-muted">
       Memakai data awal saja, di tanggal yang sama untuk semua:
       {{ formatDate(comparison.period.from) }} sampai {{ formatDate(comparison.period.to) }}.
-      Angkanya bisa berbeda dari hasil di atas kalau hasil di atas mulai lebih awal.
+      Angkanya bisa berbeda dari hasil di atas kalau hasil di atas mulai lebih awal. Angka BSJP
+      hanya perkiraan kasar (proxy).
     </p>
     <div
       class="mt-2 overflow-x-auto"

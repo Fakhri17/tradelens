@@ -94,9 +94,10 @@ async function testOutOfSample() {
   shownPeriod.value = 'outOfSample'
 }
 
-function describeSettings(used: StrategyName, { general, swing, bpjs, backtest }: Settings) {
+function describeSettings(used: StrategyName, settings: Settings) {
+  const { general, swing, bpjs, bsjp, backtest } = settings
   const format = formatNumber
-  const { volumeMultiplier, volumePeriod } = used === 'swing' ? swing : bpjs
+  const { volumeMultiplier, volumePeriod } = settings[used]
   const rules: Record<StrategyName, string[]> = {
     swing: [
       `EMA ${swing.emaFast} dan ${swing.emaSlow}`,
@@ -111,6 +112,11 @@ function describeSettings(used: StrategyName, { general, swing, bpjs, backtest }
       `batal kalau gap di atas ${format(bpjs.maxGapPercent)}%`,
       `stop ${format(bpjs.stopPercent)}%`,
       `target ${format(bpjs.targetPercent)}%`,
+    ],
+    bsjp: [
+      `EMA ${bsjp.emaPeriod}`,
+      `posisi harga minimal ${format(bsjp.minRangePositionPercent)}%`,
+      bsjp.rejectUpperLimit ? 'ditolak kalau menyentuh ARA' : 'tanpa filter ARA',
     ],
   }
   return [
@@ -224,6 +230,11 @@ onBeforeUnmount(store.cancel)
       <p class="mt-1 max-w-prose text-sm text-muted">
         {{ describeSettings(run.strategy, run.settings) }}.
       </p>
+      <p v-if="run.strategy === 'bsjp'" class="mt-2 max-w-prose">
+        <strong>Perkiraan kasar (proxy), bukan uji intraday.</strong> Sinyal dan harga beli di sini
+        sama-sama memakai harga tutup. Kenyataannya Anda membeli sebelum bursa tutup, saat harga dan
+        volume akhir belum diketahui, jadi sebagian sinyal dan harga belinya akan berbeda.
+      </p>
       <p v-if="isOutdated" class="mt-2 font-semibold">
         Pengaturan sudah berubah sejak backtest ini dijalankan. Jalankan lagi untuk memakai yang
         baru.
@@ -331,12 +342,18 @@ onBeforeUnmount(store.cancel)
           Beli di harga buka hari bursa setelah sinyal. Stop aktif sejak hari beli, target sejak
           hari kedua. Kalau keduanya kena di hari yang sama, dianggap kena stop lebih dulu.
         </li>
+        <li v-else-if="run.strategy === 'bsjp'">
+          Beli di harga tutup hari sinyal, lalu jual di harga buka hari bursa berikutnya. Tidak ada
+          stop dan target. Uang hasil jual pagi dianggap bisa dipakai membeli lagi sore itu.
+        </li>
         <li v-else>
           Beli di harga buka hari bursa setelah sinyal, lalu jual di hari yang sama: di stop, di
           target, atau saat penutupan. Data harian tidak menunjukkan urutan harga dalam sehari.
           Kalau stop dan target sama-sama kena, dianggap kena stop lebih dulu.
         </li>
-        <li>Uang hasil jual dianggap langsung bisa dipakai lagi di hari bursa berikutnya.</li>
+        <li v-if="run.strategy !== 'bsjp'">
+          Uang hasil jual dianggap langsung bisa dipakai lagi di hari bursa berikutnya.
+        </li>
         <li>
           Kalau harga terkunci di batas bawah (ARB) atau saham tidak diperdagangkan, posisi baru
           dijual di hari berikutnya yang memungkinkan.

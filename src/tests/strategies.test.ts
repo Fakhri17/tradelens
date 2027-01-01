@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { IndicatorRow } from '@/core/indicators/indicators'
 import {
   evaluateCriteria,
+  getBsjpWindow,
   getMinimumCandles,
   getSignal,
   getTradingPlan,
@@ -218,6 +219,8 @@ describe('getTradingPlan', () => {
     previousRsi: 44,
     marketCondition: 'bullish',
     criteria: {},
+    marketTime: '2026-12-30T09:14:00.000Z',
+    worstOpeningGap: 0,
   }
 
   it('measures stop and target from the last close, for the next trading day', () => {
@@ -290,6 +293,8 @@ describe('BPJS', () => {
       previousRsi: null,
       marketCondition: 'unknown',
       criteria: {},
+      marketTime: '2026-12-30T09:14:00.000Z',
+      worstOpeningGap: 0,
     }
     expect(getTradingPlan(signal, defaultSettings, HOLIDAY)).toMatchObject({
       entry: 1040,
@@ -298,6 +303,118 @@ describe('BPJS', () => {
       target: 1075,
       targetFromDay: 1,
       maxHoldingDays: 1,
+    })
+  })
+})
+
+describe('BSJP', () => {
+  const TODAY = '2027-01-04'
+  const at = (time: string, date = TODAY) => Date.parse(`${date}T${time}:00+07:00`)
+  const strong: Partial<IndicatorRow> = { emaFast: 109, rangePosition: 0.75, relativeVolume: 1.6 }
+  const withToday = (today: Partial<Candle> = {}) => [
+    ...candles.slice(1),
+    { ...candles[0]!, date: TODAY, ...today },
+  ]
+  const evaluate = (today: Partial<Candle> = {}, settings = defaultSettings) =>
+    evaluateCriteria(
+      'bsjp',
+      withToday(today),
+      rows(strong),
+      LAST,
+      settings,
+      new Map([
+        ['2026-12-30', { close: 1, emaFast: 1, emaSlow: 1, change: 0, condition: 'bullish' }],
+        [TODAY, { close: 1, emaFast: 1, emaSlow: 1, change: 0, condition: 'bearish' }],
+      ]),
+    )
+  const signalAt = (now: string, marketTime: string, last: Partial<IndicatorRow> = {}) =>
+    getSignal(
+      'bsjp',
+      marketData({
+        isLastCandleProvisional: true,
+        marketTime: new Date(at(marketTime)).toISOString(),
+        candles: withToday(),
+      }),
+      rows({ ...strong, ...last }),
+      defaultSettings,
+      NO_CONDITIONS,
+      at(now),
+    )
+
+  it('rejects a price that touched the upper limit, even when it fell back', () => {
+    // The previous close is 110, so the limit is 110 x 1.35 = 148.
+    expect(evaluate({ high: 147 })).toEqual({
+      closeAboveEmaFast: true,
+      closeNearHigh: true,
+      volumeAboveAverage: true,
+      belowUpperLimit: true,
+      liquidity: true,
+    })
+    expect(evaluate({ high: 148 })?.belowUpperLimit).toBe(false)
+    const unfiltered = settingsSchema.parse({ bsjp: { rejectUpperLimit: false } })
+    expect(evaluate({ high: 148 }, unfiltered)).not.toHaveProperty('belowUpperLimit')
+  })
+
+  it('uses the IHSG of the day before, because that of today is not final', () => {
+    const filtered = settingsSchema.parse({ general: { rejectBearishMarket: true } })
+    expect(evaluate({}, filtered)?.market).toBe(true)
+  })
+
+  it.each([
+    ['closed', '15:31', '15:30'],
+    ['met', '15:32', '15:17'],
+    ['delayed', '15:32', '15:16'],
+    ['met', '16:01', '15:50'],
+    ['closed', '16:02', '16:01'],
+  ])('is %s at %s with prices from %s', (status, now, marketTime) => {
+    expect(signalAt(now, marketTime).status).toBe(status)
+  })
+
+  it('reads the unfinished candle and reports its time and the worst overnight gap', () => {
+    expect(signalAt('15:40', '15:30', { openingGap: -0.04 })).toMatchObject({
+      candle: { date: TODAY },
+      marketTime: '2027-01-04T08:30:00.000Z',
+      worstOpeningGap: -0.04,
+    })
+  })
+
+  it('gives no signal from the last final close while today is missing', () => {
+    const data = marketData({ marketTime: new Date(at('15:35')).toISOString() })
+    expect(
+      getSignal('bsjp', data, rows(strong), defaultSettings, NO_CONDITIONS, at('15:40')),
+    ).toEqual({ status: 'delayed' })
+  })
+
+  it('only watches a rising stock that can still meet the criteria today', () => {
+    expect(signalAt('15:40', '15:30', { relativeVolume: 1 }).status).toBe('watch')
+    const touched = marketData({
+      isLastCandleProvisional: true,
+      marketTime: new Date(at('15:30')).toISOString(),
+      candles: withToday({ high: 148 }),
+    })
+    expect(
+      getSignal('bsjp', touched, rows(strong), defaultSettings, NO_CONDITIONS, at('15:40')).status,
+    ).toBe('unmet')
+  })
+
+  it('moves to the next trading day once the window is over', () => {
+    const today = { start: at('15:32'), end: at('16:02') }
+    expect(getBsjpWindow(defaultSettings, at('08:00'))).toEqual(today)
+    expect(getBsjpWindow(defaultSettings, at('16:01'))).toEqual(today)
+    // 5 January 2027 is a holiday.
+    expect(getBsjpWindow(defaultSettings, at('16:02')).start).toBe(at('15:32', '2027-01-06'))
+    expect(getBsjpWindow(defaultSettings, HOLIDAY)).toEqual(today)
+  })
+
+  it('plans to buy today, without stop and target', () => {
+    const signal = signalAt('15:40', '15:30') as EvaluatedSignal
+    expect(getTradingPlan(signal, defaultSettings, at('15:40'))).toMatchObject({
+      entryDate: TODAY,
+      isEntryPassed: false,
+      entry: 110,
+      highestEntry: null,
+      stop: null,
+      target: null,
     })
   })
 })

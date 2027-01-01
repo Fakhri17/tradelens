@@ -48,7 +48,10 @@ const missingReason = computed(() => {
   if (row.status === 'insufficient') {
     return `Baru ada ${row.data?.candles.length} hari bursa, butuh ${getMinimumCandles(strategy, settings)}.`
   }
-  return failure ?? 'Data basi, penutupan terbaru belum masuk.'
+  if (failure) return failure
+  return strategy === 'bsjp'
+    ? `Data terlambat lebih dari ${settings.general.maxDelayMinutes} menit.`
+    : 'Data basi, penutupan terbaru belum masuk.'
 })
 </script>
 
