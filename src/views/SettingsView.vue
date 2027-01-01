@@ -99,6 +99,47 @@ const sections = [
     ],
   },
   {
+    key: 'bpjs',
+    title: 'BPJS, beli pagi jual sore',
+    fields: [
+      {
+        key: 'emaPeriod',
+        label: 'Periode EMA',
+        hint: 'Harga tutup harus di atas rata-rata harga selama jumlah hari ini.',
+      },
+      {
+        key: 'minRangePositionPercent',
+        label: 'Posisi penutupan minimal, dalam persen',
+        hint: '100 berarti tutup di harga tertinggi hari itu, 0 di harga terendah.',
+      },
+      {
+        key: 'volumePeriod',
+        label: 'Periode rata-rata volume dan nilai transaksi',
+        hint: 'Jumlah hari bursa yang dirata-rata.',
+      },
+      {
+        key: 'volumeMultiplier',
+        label: 'Pengali volume',
+        hint: 'Volume hari itu harus lebih dari rata-rata dikali angka ini.',
+      },
+      {
+        key: 'maxGapPercent',
+        label: 'Gap naik maksimal, dalam persen',
+        hint: 'Kalau harga buka naik lebih dari ini dibanding penutupan kemarin, order dibatalkan.',
+      },
+      {
+        key: 'stopPercent',
+        label: 'Jarak stop, dalam persen',
+        hint: 'Batas rugi di bawah harga beli.',
+      },
+      {
+        key: 'targetPercent',
+        label: 'Jarak target, dalam persen',
+        hint: 'Target untung di atas harga beli. Kalau tidak kena, saham dijual saat penutupan.',
+      },
+    ],
+  },
+  {
     key: 'backtest',
     title: 'Backtest',
     fields: [
@@ -121,7 +162,7 @@ const sections = [
       {
         key: 'trend',
         label: 'Tren',
-        hint: 'Seberapa jauh harga di atas EMA lambat.',
+        hint: 'Seberapa jauh harga di atas rata-ratanya.',
       },
       {
         key: 'momentum',
@@ -146,7 +187,7 @@ const sections = [
       {
         key: 'signal',
         label: 'Kualitas sinyal',
-        hint: 'Berapa banyak syarat Swing yang lolos.',
+        hint: 'Berapa banyak syarat strategi yang lolos.',
       },
     ],
   },

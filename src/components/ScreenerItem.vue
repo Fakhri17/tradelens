@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { getSector } from '@/config/stocks'
+import { strategyLabels } from '@/config/strategies'
 import type { ScreenerRow, ScorePart } from '@/core/screener/screener'
-import { getMinimumCandles } from '@/core/strategies/swing'
+import { getMinimumCandles } from '@/core/strategies/strategies'
 import type { Settings } from '@/schemas/settings'
+import type { StrategyName } from '@/schemas/strategy'
 import {
   formatCompact,
   formatDateTime,
@@ -14,11 +16,12 @@ import {
   formatRupiahWords,
   formatSignedPercent,
 } from '@/utils/format'
-import SwingCriteria from './SwingCriteria.vue'
+import StrategyCriteria from './StrategyCriteria.vue'
 import TradingPlan from './TradingPlan.vue'
 import WatchlistButton from './WatchlistButton.vue'
 
-const { row, settings, failure, now } = defineProps<{
+const { strategy, row, settings, failure, now } = defineProps<{
+  strategy: StrategyName
   row: ScreenerRow
   settings: Settings
   failure: string | undefined
@@ -43,7 +46,7 @@ const changeColor = computed(() => {
 })
 const missingReason = computed(() => {
   if (row.status === 'insufficient') {
-    return `Baru ada ${row.data?.candles.length} hari bursa, butuh ${getMinimumCandles(settings.swing)}.`
+    return `Baru ada ${row.data?.candles.length} hari bursa, butuh ${getMinimumCandles(strategy, settings)}.`
   }
   return failure ?? 'Data basi, penutupan terbaru belum masuk.'
 })
@@ -56,7 +59,7 @@ const missingReason = computed(() => {
     >
       <div>
         <RouterLink
-          :to="{ name: 'stock', params: { kode: row.code } }"
+          :to="{ name: 'stock', params: { kode: row.code }, query: { strategi: strategy } }"
           class="inline-flex min-h-11 items-center text-lg font-bold text-accent underline hover:text-accent-strong active:no-underline md:min-h-0"
         >
           {{ row.code }}
@@ -115,8 +118,8 @@ const missingReason = computed(() => {
       class="mt-2 mb-4 grid gap-x-10 gap-y-6 md:grid-cols-2"
     >
       <div>
-        <h4 class="mb-2 font-bold">Syarat Swing</h4>
-        <SwingCriteria :signal="row.signal" :settings="settings" />
+        <h4 class="mb-2 font-bold">Syarat {{ strategyLabels[strategy].name }}</h4>
+        <StrategyCriteria :signal="row.signal" :settings="settings" />
       </div>
       <div>
         <h4 class="mb-2 font-bold">Isi skor {{ row.score }} dari 100</h4>

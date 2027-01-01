@@ -3,6 +3,11 @@ import type { Settings } from '../../schemas/settings'
 
 type Series = (number | null)[]
 
+export type IndicatorPeriods = Pick<
+  Settings['swing'],
+  'emaFast' | 'emaSlow' | 'rsiPeriod' | 'atrPeriod' | 'volumePeriod'
+>
+
 export interface IndicatorRow {
   emaFast: number | null
   emaSlow: number | null
@@ -67,7 +72,7 @@ export function atr(candles: Candle[], period: number): Series {
   return wilder(trueRanges, period)
 }
 
-export function computeIndicators(candles: Candle[], settings: Settings['swing']): IndicatorRow[] {
+export function computeIndicators(candles: Candle[], settings: IndicatorPeriods): IndicatorRow[] {
   const closes = candles.map(({ close }) => close)
   const emaFast = ema(closes, settings.emaFast)
   const emaSlow = ema(closes, settings.emaSlow)

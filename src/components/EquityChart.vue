@@ -11,7 +11,8 @@ import {
 import type { EquityPoint } from '@/core/metrics/metrics'
 import { formatDate, formatSignedPercent } from '@/utils/format'
 
-const { equity, buyAndHold } = defineProps<{
+const { name, equity, buyAndHold } = defineProps<{
+  name: string
   equity: EquityPoint[]
   buyAndHold: EquityPoint[]
 }>()
@@ -24,13 +25,13 @@ const readout = computed(() => {
   if (!point) return []
   return [
     { label: 'Tanggal', value: formatDate(point.date) },
-    { label: 'Swing', value: formatSignedPercent(point.netReturn), line: 'bg-strategy' },
+    { label: name, value: formatSignedPercent(point.netReturn), line: 'bg-strategy' },
     {
       label: 'Beli dan tahan',
       value: comparison ? formatSignedPercent(comparison.netReturn) : 'Tidak ada',
       line: 'bg-buy-hold',
     },
-    { label: 'Drawdown Swing', value: formatSignedPercent(point.drawdownRatio) },
+    { label: `Drawdown ${name}`, value: formatSignedPercent(point.drawdownRatio) },
   ]
 })
 
@@ -121,8 +122,8 @@ onBeforeUnmount(() => chart?.remove())
     <div ref="container" class="h-80 bg-surface sm:h-96"></div>
     <figcaption class="mt-2 text-sm text-muted">
       Panel atas: untung atau rugi bersih dibanding modal, dihitung tiap penutupan. Panel bawah:
-      drawdown, yaitu turunnya modal Swing dari titik tertingginya. Sentuh atau arahkan kursor ke
-      grafik untuk melihat angka hari lain.
+      drawdown, yaitu turunnya modal {{ name }} dari titik tertingginya. Sentuh atau arahkan kursor
+      ke grafik untuk melihat angka hari lain.
     </figcaption>
   </figure>
 </template>

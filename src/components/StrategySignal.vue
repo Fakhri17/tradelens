@@ -2,19 +2,30 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { getMinimumCandles, type SwingSignal } from '@/core/strategies/swing'
+import { strategyLabels } from '@/config/strategies'
+import { getMinimumCandles, type Signal } from '@/core/strategies/strategies'
 import type { Settings } from '@/schemas/settings'
+import type { StrategyName } from '@/schemas/strategy'
 import { formatDate, formatPercent, formatRupiah, formatSignedPercent } from '@/utils/format'
-import SwingCriteria from './SwingCriteria.vue'
+import StrategyCriteria from './StrategyCriteria.vue'
+import StrategyPicker from './StrategyPicker.vue'
 import TradingPlan from './TradingPlan.vue'
 
 const { code, signal, settings, candleCount, now } = defineProps<{
   code: string
-  signal: SwingSignal
+  signal: Signal
   settings: Settings
   candleCount: number
   now: number
 }>()
+
+const strategy = defineModel<StrategyName>('strategy', { required: true })
+
+const statusLabels = {
+  met: 'Memenuhi kriteria',
+  watch: 'Layak dipantau',
+  unmet: 'Tidak memenuhi kriteria',
+}
 
 const criteria = computed(() => ('criteria' in signal ? Object.values(signal.criteria) : []))
 const passedCount = computed(() => criteria.value.filter(Boolean).length)
@@ -22,7 +33,7 @@ const passedCount = computed(() => criteria.value.filter(Boolean).length)
 const otherIndicators = computed(() => {
   if (!('criteria' in signal)) return []
   const { atr, openingGap, rangePosition } = signal.indicators
-  return [
+  const rows = [
     {
       label: `ATR ${settings.swing.atrPeriod}`,
       value: atr === null ? 'Tidak ada' : formatRupiah(atr),
@@ -39,27 +50,27 @@ const otherIndicators = computed(() => {
       hint: '0% berarti tutup di harga terendah hari itu, 100% di harga tertinggi.',
     },
   ]
+  return 'closeNearHigh' in signal.criteria ? rows.slice(0, -1) : rows
 })
 </script>
 
 <template>
   <section aria-labelledby="signal-title">
-    <h2 id="signal-title" class="text-lg font-bold">Sinyal Swing</h2>
+    <h2 id="signal-title" class="text-lg font-bold">Sinyal {{ strategyLabels[strategy].name }}</h2>
+    <StrategyPicker v-model="strategy" class="mt-1" />
 
     <p v-if="signal.status === 'stale'" class="mt-1">
       Data basi, jadi sinyal tidak dihitung. Muat ulang data dulu.
     </p>
     <p v-else-if="signal.status === 'insufficient'" class="mt-1">
-      Data tidak mencukupi. Butuh minimal {{ getMinimumCandles(settings.swing) }} hari bursa yang
-      ada transaksinya, baru tersedia {{ candleCount }}.
+      Data tidak mencukupi. Butuh minimal {{ getMinimumCandles(strategy, settings) }} hari bursa
+      yang ada transaksinya, baru tersedia {{ candleCount }}.
     </p>
 
     <template v-if="'criteria' in signal">
       <p class="mt-1">
-        <strong>
-          {{ signal.status === 'met' ? 'Memenuhi kriteria' : 'Tidak memenuhi kriteria' }}</strong>,
-        {{ passedCount }} dari {{ criteria.length }} syarat lolos pada penutupan
-        {{ formatDate(signal.candle.date) }}.
+        <strong> {{ statusLabels[signal.status] }}</strong>, {{ passedCount }} dari
+        {{ criteria.length }} syarat lolos pada penutupan {{ formatDate(signal.candle.date) }}.
       </p>
 
       <TradingPlan
@@ -71,7 +82,7 @@ const otherIndicators = computed(() => {
       />
 
       <div class="mt-3 grid gap-x-10 gap-y-6 md:grid-cols-[3fr_2fr]">
-        <SwingCriteria :signal="signal" :settings="settings" />
+        <StrategyCriteria :signal="signal" :settings="settings" />
         <dl class="border-t border-line">
           <div
             v-for="indicator in otherIndicators"
@@ -91,7 +102,7 @@ const otherIndicators = computed(() => {
     <p class="mt-3 text-sm text-muted">
       Memenuhi kriteria bukan berarti akan untung. Lihat hasil ujinya di
       <RouterLink
-        :to="{ name: 'backtest', query: { kode: code } }"
+        :to="{ name: 'backtest', query: { kode: code, strategi: strategy } }"
         class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
         >Backtest</RouterLink
       >

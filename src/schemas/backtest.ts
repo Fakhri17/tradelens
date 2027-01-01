@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { settingsSchema } from './settings'
+import { strategyNameSchema } from './strategy'
 
 const metricsSchema = z.object({
   trades: z.number(),
@@ -28,7 +29,7 @@ const metricsSchema = z.object({
 
 export const backtestRecordSchema = z.object({
   id: z.number().optional(),
-  strategy: z.literal('swing'),
+  strategy: strategyNameSchema,
   scope: z.string(),
   testedAt: z.iso.datetime(),
   splitDate: z.iso.date(),

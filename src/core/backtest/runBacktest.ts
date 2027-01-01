@@ -1,11 +1,13 @@
 import type { Metrics } from '../../schemas/backtest'
 import type { MarketData } from '../../schemas/market'
 import type { Settings } from '../../schemas/settings'
+import { strategyNameSchema, type StrategyName } from '../../schemas/strategy'
 import type { MarketConditions } from '../market/condition'
 import { getClosedCandles } from '../market/dataStatus'
 import { evaluatePositions, type EquityPoint } from '../metrics/metrics'
+import { getMinimumCandles } from '../strategies/strategies'
+import { backtestStock, type SkippedSignal, type Trade } from './backtestStock'
 import type { Period } from './execution'
-import { backtestStock, type SkippedSignal, type Trade } from './swing'
 
 const IN_SAMPLE_SHARE = 0.7
 
@@ -38,7 +40,8 @@ export function splitPeriod(
   }
 }
 
-export function runSwingBacktest(
+export function runBacktest(
+  strategy: StrategyName,
   datasets: MarketData[],
   settings: Settings,
   period: Period,
@@ -46,7 +49,7 @@ export function runSwingBacktest(
 ): PeriodResult {
   const runs = datasets.map((data) => ({
     code: data.code,
-    ...backtestStock(data, settings, period, conditions),
+    ...backtestStock(strategy, data, settings, period, conditions),
   }))
   const allTrades = runs
     .flatMap(({ trades }) => trades)
@@ -66,5 +69,42 @@ export function runSwingBacktest(
     skipped: runs.flatMap(({ skipped }) => skipped),
     ...evaluatePositions(trades, dates, testedDates.length, capitalPerStock),
     buyAndHold: evaluatePositions(holdings, dates, testedDates.length, capitalPerStock),
+  }
+}
+
+export interface StrategyComparison {
+  period: Period
+  strategies: { strategy: StrategyName; metrics: Metrics }[]
+  buyAndHold: Metrics
+}
+
+// Warm-up lengths differ per strategy, so all of them start on the latest first date.
+export function compareStrategies(
+  datasets: MarketData[],
+  settings: Settings,
+  period: Period,
+  conditions: MarketConditions,
+): StrategyComparison | null {
+  const firstDates = strategyNameSchema.options.map(
+    (strategy) =>
+      uniqueSorted(
+        datasets.flatMap(
+          (data) =>
+            getClosedCandles(data)
+              .slice(getMinimumCandles(strategy, settings) - 1)
+              .find(({ date }) => date >= period.from && date <= period.to)?.date ?? [],
+        ),
+      )[0],
+  )
+  if (firstDates.includes(undefined)) return null
+  const shared = { from: uniqueSorted(firstDates as string[]).at(-1)!, to: period.to }
+  const runs = strategyNameSchema.options.map((strategy) => ({
+    strategy,
+    result: runBacktest(strategy, datasets, settings, shared, conditions),
+  }))
+  return {
+    period: shared,
+    strategies: runs.map(({ strategy, result }) => ({ strategy, metrics: result.metrics })),
+    buyAndHold: runs[0]!.result.buyAndHold.metrics,
   }
 }

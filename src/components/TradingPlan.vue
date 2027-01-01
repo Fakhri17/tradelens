@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { getTradingPlan, type EvaluatedSignal } from '@/core/strategies/swing'
+import { getTradingPlan, type EvaluatedSignal } from '@/core/strategies/strategies'
 import type { Settings } from '@/schemas/settings'
 import { formatDate, formatRupiah, formatSignedPercent } from '@/utils/format'
 
@@ -13,12 +13,13 @@ const { signal, settings, now } = defineProps<{
 
 const plan = computed(() => getTradingPlan(signal, settings, now))
 const values = computed(() => {
-  const { entry, stop, target } = plan.value
+  const { entry, stop, target, targetFromDay } = plan.value
+  const targetStart = targetFromDay > 1 ? `, mulai hari ke-${targetFromDay}` : ''
   const change = (price: number) => formatSignedPercent(price / entry - 1)
   return [
     { label: 'Beli, perkiraan', value: formatRupiah(entry), detail: 'harga tutup terakhir' },
     { label: 'Stop', value: formatRupiah(stop), detail: `${change(stop)}, batas rugi` },
-    { label: 'Target', value: formatRupiah(target), detail: `${change(target)}, mulai hari ke-2` },
+    { label: 'Target', value: formatRupiah(target), detail: change(target) + targetStart },
   ]
 })
 </script>
@@ -35,10 +36,18 @@ const values = computed(() => {
       </div>
     </dl>
     <p class="mt-2 max-w-prose">
-      Beli di harga buka {{ formatDate(plan.entryDate) }}, lalu hitung ulang: stop
-      {{ formatRupiah(plan.entry - plan.stop) }} di bawah harga beli Anda, target
-      {{ formatRupiah(plan.target - plan.entry) }} di atasnya. Jual paling lambat saat penutupan
-      hari bursa ke-{{ settings.swing.maxHoldingDays }}, dihitung dari hari beli.
+      Beli di harga buka {{ formatDate(plan.entryDate)
+      }}<template v-if="plan.highestEntry !== null"
+        >, batal kalau dibuka di atas {{ formatRupiah(plan.highestEntry) }}</template
+      >. Lalu hitung ulang: stop {{ formatRupiah(plan.entry - plan.stop) }} di bawah harga beli
+      Anda, target {{ formatRupiah(plan.target - plan.entry) }} di atasnya.
+      <template v-if="plan.maxHoldingDays === 1">
+        Kalau keduanya tidak kena, jual saat penutupan hari itu juga.
+      </template>
+      <template v-else>
+        Jual paling lambat saat penutupan hari bursa ke-{{ plan.maxHoldingDays }}, dihitung dari
+        hari beli.
+      </template>
     </p>
     <p v-if="plan.isEntryPassed" class="mt-2 max-w-prose font-semibold">
       Jam buka {{ formatDate(plan.entryDate) }} sudah lewat. Membeli sekarang berarti tidak

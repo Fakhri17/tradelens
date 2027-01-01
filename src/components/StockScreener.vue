@@ -4,11 +4,13 @@ import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 
 import { useNow } from '@/composables/useNow'
+import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { getSector, sectorList } from '@/config/stocks'
+import { strategyLabels } from '@/config/strategies'
 import { getLastSettledDate } from '@/core/market/dataStatus'
 import {
   scoreLimits,
-  screenSwing,
+  screenStock,
   sortRows,
   type ScreenerStatus,
   type SortKey,
@@ -19,6 +21,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { formatDate, formatNumber, formatRupiahWords } from '@/utils/format'
 import MarketSummary from './MarketSummary.vue'
 import ScreenerItem from './ScreenerItem.vue'
+import StrategyPicker from './StrategyPicker.vue'
 
 const { codes } = defineProps<{ codes: string[] }>()
 
@@ -35,6 +38,7 @@ const { stocks, failures, progress } = storeToRefs(store)
 const { conditions } = storeToRefs(useMarketStore())
 const { settings } = storeToRefs(useSettingsStore())
 const now = useNow()
+const strategy = useStrategyQuery()
 
 const search = ref('')
 const sector = ref('')
@@ -46,7 +50,14 @@ const isScanned = computed(() => codes.every((code) => stocks.value.has(code)))
 const rows = computed(() => {
   if (!isScanned.value) return []
   return codes.map((code) =>
-    screenSwing(code, stocks.value.get(code) ?? null, settings.value, conditions.value, now.value),
+    screenStock(
+      strategy.value,
+      code,
+      stocks.value.get(code) ?? null,
+      settings.value,
+      conditions.value,
+      now.value,
+    ),
   )
 })
 const evaluatedCount = computed(() => rows.value.filter(({ signal }) => signal).length)
@@ -69,13 +80,16 @@ const visibleRows = computed(() => {
 })
 
 const groups = computed(() => {
-  const { rsiLevel } = settings.value.swing
+  const waitingFor = {
+    swing: `RSI masih di bawah ${formatNumber(settings.value.swing.rsiLevel)}. Sinyal muncul kalau RSI naik melewatinya dengan volume yang cukup.`,
+    bpjs: 'syarat lain belum. Sinyal muncul kalau harga tutup dekat harga tertinggi hari itu dengan volume yang ramai.',
+  }
   const descriptions: { status: ScreenerStatus; title: string; detail: string }[] = [
     { status: 'met', title: 'Memenuhi kriteria', detail: 'Semua syarat lolos.' },
     {
       status: 'watch',
       title: 'Layak dipantau',
-      detail: `Tren dan likuiditas lolos, tapi RSI masih di bawah ${formatNumber(rsiLevel)}. Sinyal muncul kalau RSI naik melewatinya dengan volume yang cukup.`,
+      detail: `Tren dan likuiditas lolos, tapi ${waitingFor[strategy.value]}`,
     },
     {
       status: 'unmet',
@@ -113,6 +127,7 @@ onBeforeUnmount(store.cancel)
 
 <template>
   <div>
+    <StrategyPicker v-model="strategy" class="mb-4" />
     <div class="min-h-19">
       <div v-if="progress">
         <label for="scan-progress">
@@ -161,12 +176,13 @@ onBeforeUnmount(store.cancel)
         </h2>
         <p class="mt-2 max-w-prose">
           <template v-if="metCount">
-            Memenuhi semua syarat Swing pada penutupan {{ formatDate(settledDate) }}, dari
-            {{ evaluatedCount }} saham yang bisa dihitung.
+            Memenuhi semua syarat {{ strategyLabels[strategy].name }} pada penutupan
+            {{ formatDate(settledDate) }}, dari {{ evaluatedCount }} saham yang bisa dihitung.
           </template>
           <template v-else-if="evaluatedCount">
             Tidak ada kandidat. Dari {{ evaluatedCount }} saham yang bisa dihitung, tidak ada yang
-            memenuhi semua syarat Swing pada penutupan {{ formatDate(settledDate) }}.
+            memenuhi semua syarat {{ strategyLabels[strategy].name }} pada penutupan
+            {{ formatDate(settledDate) }}.
           </template>
           <template v-else>
             Tidak ada saham yang datanya cukup dan terbaru, jadi belum bisa disimpulkan.
@@ -175,7 +191,7 @@ onBeforeUnmount(store.cancel)
         <p v-if="metCount" class="mt-2 max-w-prose">
           Memenuhi kriteria bukan berarti akan untung. Lihat hasil uji aturannya di
           <RouterLink
-            :to="{ name: 'backtest' }"
+            :to="{ name: 'backtest', query: { strategi: strategy } }"
             class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
             >Backtest</RouterLink
           >
@@ -267,6 +283,7 @@ onBeforeUnmount(store.cancel)
           <ScreenerItem
             v-for="row in group.rows"
             :key="row.code"
+            :strategy="strategy"
             :row="row"
             :settings="settings"
             :failure="failureByCode.get(row.code)"
@@ -288,7 +305,8 @@ onBeforeUnmount(store.cancel)
         </p>
         <ul class="mt-2 list-disc space-y-1 pl-5">
           <li>
-            Tren penuh kalau harga di atas EMA {{ settings.swing.emaSlow }} sejauh
+            Tren penuh kalau harga di atas EMA
+            {{ strategy === 'swing' ? settings.swing.emaSlow : settings.bpjs.emaPeriod }} sejauh
             {{ scoreLimits.trendAtrDistance }} kali ATR.
           </li>
           <li>Momentum penuh kalau RSI naik {{ scoreLimits.rsiRise }} poin dalam sehari.</li>
@@ -301,7 +319,9 @@ onBeforeUnmount(store.cancel)
             {{ formatRupiahWords(scoreLimits.averageValue) }} per hari.
           </li>
           <li>Kondisi pasar penuh saat IHSG Bullish, setengah saat Sideways, nol saat Bearish.</li>
-          <li>Kualitas sinyal sesuai porsi syarat Swing yang lolos.</li>
+          <li>
+            Kualitas sinyal sesuai porsi syarat {{ strategyLabels[strategy].name }} yang lolos.
+          </li>
         </ul>
         <p v-if="!sectorList.verified" class="mt-3 text-sm text-muted">
           Sektor saham dan hari libur bursa BELUM DIVERIFIKASI ke idx.co.id. Harga dari Yahoo

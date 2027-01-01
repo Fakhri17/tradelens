@@ -3,9 +3,11 @@ import { computed } from 'vue'
 
 import EquityChart from '@/components/EquityChart.vue'
 import { SHARES_PER_LOT } from '@/config/exchange'
+import { strategyLabels } from '@/config/strategies'
 import type { PeriodResult } from '@/core/backtest/runBacktest'
-import type { ExitReason, SkipReason } from '@/core/backtest/swing'
+import type { ExitReason, SkipReason } from '@/core/backtest/backtestStock'
 import { groupByMonth, groupByReturn } from '@/core/metrics/metrics'
+import type { StrategyName } from '@/schemas/strategy'
 import {
   formatDate,
   formatMonth,
@@ -14,7 +16,7 @@ import {
   formatSignedRupiah,
 } from '@/utils/format'
 
-const { result } = defineProps<{ result: PeriodResult }>()
+const { strategy, result } = defineProps<{ strategy: StrategyName; result: PeriodResult }>()
 
 const exitLabels: Record<ExitReason, string> = {
   stop: 'Kena stop',
@@ -26,6 +28,7 @@ const skipLabels: Record<SkipReason, string> = {
   noCandle: 'belum ada harga hari berikutnya di periode ini',
   suspended: 'tidak ada transaksi pada hari bursa berikutnya',
   upperLimit: 'dibuka di batas atas harga (ARA), order beli dianggap tidak terisi',
+  gapUp: 'dibuka naik melebihi batas gap, order dibatalkan',
   tooExpensive: 'modal per saham tidak cukup untuk 1 lot',
 }
 
@@ -47,7 +50,11 @@ function formatRange(from: number | null, to: number | null) {
   <div>
     <template v-if="result.trades.length">
       <h3 class="mb-3 font-bold">Kurva modal</h3>
-      <EquityChart :equity="result.equity" :buy-and-hold="result.buyAndHold.equity" />
+      <EquityChart
+        :name="strategyLabels[strategy].name"
+        :equity="result.equity"
+        :buy-and-hold="result.buyAndHold.equity"
+      />
 
       <div class="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">
         <section aria-labelledby="month-title">
@@ -162,13 +169,15 @@ function formatRange(from: number | null, to: number | null) {
       {{ result.openTrades.length }} trade belum selesai saat periode berakhir, jadi tidak dihitung
       di hasil mana pun: {{ result.openTrades.map(({ code }) => code).join(', ') }}.
     </p>
-    <div v-if="result.skipped.length" class="mt-4">
-      <p>{{ result.skipped.length }} sinyal tidak dibeli:</p>
-      <ul class="list-disc pl-5">
+    <details v-if="result.skipped.length" class="mt-4 border-y border-line">
+      <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
+        Lihat {{ result.skipped.length }} sinyal yang tidak dibeli
+      </summary>
+      <ul class="list-disc pb-4 pl-5">
         <li v-for="signal in result.skipped" :key="`${signal.code}-${signal.signalDate}`">
           {{ signal.code }}, {{ formatDate(signal.signalDate) }}: {{ skipLabels[signal.reason] }}.
         </li>
       </ul>
-    </div>
+    </details>
   </div>
 </template>

@@ -41,6 +41,17 @@ export const settingsSchema = z.object({
       message: 'Periode EMA cepat harus lebih kecil dari EMA lambat.',
     })
     .prefault({}),
+  bpjs: z
+    .object({
+      emaPeriod: integer(2, 150, 20),
+      volumePeriod: integer(2, 100, 20),
+      volumeMultiplier: decimal(0.1, 10, 1.5),
+      minRangePositionPercent: decimal(0, 100, 75),
+      maxGapPercent: decimal(0, 35, 2),
+      stopPercent: decimal(0.5, 30, 2),
+      targetPercent: decimal(0.5, 30, 3),
+    })
+    .prefault({}),
   backtest: z
     .object({
       capitalPerStockMillion: decimal(1, 100_000, 10),

@@ -1,10 +1,14 @@
 import type { MarketData } from '../../schemas/market'
 import type { Settings } from '../../schemas/settings'
-import { computeIndicators } from '../indicators/indicators'
+import type { StrategyName } from '../../schemas/strategy'
 import type { MarketCondition, MarketConditions } from '../market/condition'
-import { getSwingSignal, type EvaluatedSignal } from '../strategies/swing'
+import {
+  computeStrategyIndicators,
+  getSignal,
+  type EvaluatedSignal,
+} from '../strategies/strategies'
 
-export type ScreenerStatus = 'met' | 'watch' | 'unmet' | 'insufficient' | 'unavailable'
+export type ScreenerStatus = EvaluatedSignal['status'] | 'insufficient' | 'unavailable'
 
 type ScoreKey = keyof Settings['ranking']
 
@@ -44,11 +48,13 @@ const limitShare = (value: number) => Math.min(Math.max(value, 0), 1)
 
 function rateSignal(signal: EvaluatedSignal): Record<ScoreKey, number> {
   const { candle, indicators, previousRsi, criteria, marketCondition } = signal
-  const { emaSlow, atr, rsi, relativeVolume, averageValue } = indicators
+  const { atr, rsi, relativeVolume, averageValue } = indicators
+  const trendEma = signal.strategy === 'swing' ? indicators.emaSlow : indicators.emaFast
+  const rsiRise = rsi === null || previousRsi === null ? 0 : rsi - previousRsi
   const passed = Object.values(criteria)
   return {
-    trend: atr ? limitShare((candle.close - emaSlow!) / atr / scoreLimits.trendAtrDistance) : 0,
-    momentum: limitShare((rsi! - previousRsi) / scoreLimits.rsiRise),
+    trend: atr ? limitShare((candle.close - trendEma!) / atr / scoreLimits.trendAtrDistance) : 0,
+    momentum: limitShare(rsiRise / scoreLimits.rsiRise),
     volume: limitShare((relativeVolume! - 1) / (scoreLimits.relativeVolume - 1)),
     liquidity: limitShare(averageValue! / scoreLimits.averageValue),
     market: conditionShare[marketCondition],
@@ -65,18 +71,8 @@ function getScoreParts(signal: EvaluatedSignal, weights: Settings['ranking']): S
   })
 }
 
-// Everything except the timing passes, and RSI is still low enough to cross the level later.
-function isWaitingForSignal({ criteria, indicators }: EvaluatedSignal, { swing }: Settings) {
-  return (
-    criteria.closeAboveEmaSlow &&
-    criteria.emaFastAboveEmaSlow &&
-    criteria.liquidity &&
-    criteria.market !== false &&
-    indicators.rsi! <= swing.rsiLevel
-  )
-}
-
-export function screenSwing(
+export function screenStock(
+  strategy: StrategyName,
   code: string,
   data: MarketData | null,
   settings: Settings,
@@ -86,16 +82,15 @@ export function screenSwing(
   const empty = { code, data, signal: null, score: null, scoreParts: [] }
   if (!data) return { ...empty, status: 'unavailable' }
 
-  const indicators = computeIndicators(data.candles, settings.swing)
-  const signal = getSwingSignal(data, indicators, settings, conditions, now)
+  const indicators = computeStrategyIndicators(strategy, data.candles, settings)
+  const signal = getSignal(strategy, data, indicators, settings, conditions, now)
   if (!('criteria' in signal)) {
     return { ...empty, status: signal.status === 'stale' ? 'unavailable' : 'insufficient' }
   }
 
   const scoreParts = getScoreParts(signal, settings.ranking)
   const score = Math.round(scoreParts.reduce((sum, { points }) => sum + points, 0))
-  const isWaiting = signal.status === 'unmet' && isWaitingForSignal(signal, settings)
-  return { code, data, status: isWaiting ? 'watch' : signal.status, signal, score, scoreParts }
+  return { code, data, status: signal.status, signal, score, scoreParts }
 }
 
 export function sortRows(rows: ScreenerRow[], key: SortKey): ScreenerRow[] {

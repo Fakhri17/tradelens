@@ -5,14 +5,19 @@ import { RouterLink } from 'vue-router'
 
 import BacktestDetail from '@/components/BacktestDetail.vue'
 import BacktestMetrics from '@/components/BacktestMetrics.vue'
+import StrategyComparison from '@/components/StrategyComparison.vue'
+import StrategyPicker from '@/components/StrategyPicker.vue'
+import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { autoRejectionRules, holidayCalendars, tickSizes } from '@/config/exchange'
 import { lq45 } from '@/config/stocks'
+import { strategyLabels } from '@/config/strategies'
 import type { PeriodResult } from '@/core/backtest/runBacktest'
-import { MAX_SHARE_OF_DAILY_VALUE } from '@/core/backtest/swing'
+import { MAX_SHARE_OF_DAILY_VALUE } from '@/core/backtest/backtestStock'
 import { getWarnings, type Warning } from '@/core/metrics/metrics'
-import { getMinimumCandles } from '@/core/strategies/swing'
+import { getMinimumCandles } from '@/core/strategies/strategies'
 import { stockCodeSchema } from '@/schemas/market'
 import type { Settings } from '@/schemas/settings'
+import type { StrategyName } from '@/schemas/strategy'
 import { LQ45_SCOPE, useBacktestStore } from '@/stores/backtest'
 import { useSettingsStore } from '@/stores/settings'
 import {
@@ -29,6 +34,7 @@ const store = useBacktestStore()
 const { run, records, progress, error } = storeToRefs(store)
 const { settings } = storeToRefs(useSettingsStore())
 
+const strategy = useStrategyQuery()
 const scopeType = ref<'lq45' | 'stock'>(initialCode ? 'stock' : 'lq45')
 const code = ref(initialCode ?? '')
 const shownPeriod = ref<'inSample' | 'outOfSample'>('inSample')
@@ -38,19 +44,25 @@ const isVerified = [tickSizes, ...autoRejectionRules, ...holidayCalendars].every
   ({ verified }) => verified,
 )
 
-// Ranking weights only order the screener, they never change a backtest.
-const toComparable = ({ general, swing, backtest }: Settings) =>
-  JSON.stringify([general, swing, backtest])
+// Ranking weights and the rules of other strategies never change this backtest.
+const toComparable = (used: StrategyName, { general, backtest, ...rules }: Settings) =>
+  JSON.stringify([general, rules[used], backtest])
 
 const isOutdated = computed(
-  () => run.value && toComparable(run.value.settings) !== toComparable(settings.value),
+  () =>
+    run.value &&
+    toComparable(run.value.strategy, run.value.settings) !==
+      toComparable(run.value.strategy, settings.value),
 )
 const earlierTests = computed(() => {
   const current = run.value
   if (!current) return 0
-  const used = toComparable(current.settings)
+  const used = toComparable(current.strategy, current.settings)
   return records.value.filter(
-    (record) => record.scope === current.scope && toComparable(record.settings) !== used,
+    (record) =>
+      record.strategy === current.strategy &&
+      record.scope === current.scope &&
+      toComparable(record.strategy, record.settings) !== used,
   ).length
 })
 const shownResult = computed(() => {
@@ -69,7 +81,7 @@ function start() {
   saveError.value = ''
   shownPeriod.value = 'inSample'
   const scope = scopeType.value === 'lq45' ? LQ45_SCOPE : stockCodeSchema.parse(code.value)
-  return store.start(scope, settings.value)
+  return store.start(strategy.value, scope, settings.value)
 }
 
 async function testOutOfSample() {
@@ -82,17 +94,30 @@ async function testOutOfSample() {
   shownPeriod.value = 'outOfSample'
 }
 
-function describeSettings({ general, swing, backtest }: Settings) {
+function describeSettings(used: StrategyName, { general, swing, bpjs, backtest }: Settings) {
   const format = formatNumber
+  const { volumeMultiplier, volumePeriod } = used === 'swing' ? swing : bpjs
+  const rules: Record<StrategyName, string[]> = {
+    swing: [
+      `EMA ${swing.emaFast} dan ${swing.emaSlow}`,
+      `RSI ${swing.rsiPeriod} melewati ${format(swing.rsiLevel)}`,
+      `stop ${format(swing.stopAtrMultiplier)} kali ATR ${swing.atrPeriod}`,
+      `target ${format(swing.riskReward)} kali jarak stop`,
+      `maksimal ${swing.maxHoldingDays} hari`,
+    ],
+    bpjs: [
+      `EMA ${bpjs.emaPeriod}`,
+      `posisi penutupan minimal ${format(bpjs.minRangePositionPercent)}%`,
+      `batal kalau gap di atas ${format(bpjs.maxGapPercent)}%`,
+      `stop ${format(bpjs.stopPercent)}%`,
+      `target ${format(bpjs.targetPercent)}%`,
+    ],
+  }
   return [
-    `EMA ${swing.emaFast} dan ${swing.emaSlow}`,
-    `RSI ${swing.rsiPeriod} melewati ${format(swing.rsiLevel)}`,
-    `volume di atas ${format(swing.volumeMultiplier)} kali rata-rata ${swing.volumePeriod} hari`,
+    ...rules[used],
+    `volume di atas ${format(volumeMultiplier)} kali rata-rata ${volumePeriod} hari`,
     `nilai transaksi minimal Rp ${format(general.minAverageValueBillion)} miliar`,
     general.rejectBearishMarket ? 'ditolak saat IHSG Bearish' : 'tanpa filter IHSG',
-    `stop ${format(swing.stopAtrMultiplier)} kali ATR ${swing.atrPeriod}`,
-    `target ${format(swing.riskReward)} kali jarak stop`,
-    `maksimal ${swing.maxHoldingDays} hari`,
     `fee ${format(general.buyFeePercent)}% dan ${format(general.sellFeePercent)}%`,
     `slippage ${general.slippageTicks} fraksi`,
     `Rp ${format(backtest.capitalPerStockMillion)} juta per saham`,
@@ -117,13 +142,14 @@ onBeforeUnmount(store.cancel)
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Backtest Swing</h1>
+  <h1 class="text-2xl font-bold">Backtest</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Menguji aturan Swing pada harga masa lalu, setelah fee dan slippage. Hasil masa lalu tidak
+    Menguji aturan strategi pada harga masa lalu, setelah fee dan slippage. Hasil masa lalu tidak
     menjamin hasil berikutnya.
   </p>
 
   <form class="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4" @submit.prevent="start">
+    <StrategyPicker v-model="strategy" class="basis-full" />
     <fieldset class="flex flex-wrap gap-x-6">
       <legend class="text-sm text-muted">Saham yang diuji</legend>
       <label class="flex min-h-11 items-center gap-2">
@@ -192,10 +218,12 @@ onBeforeUnmount(store.cancel)
   <template v-else-if="run && shownResult">
     <section class="mt-10" aria-labelledby="result-title">
       <h2 id="result-title" class="text-lg font-bold">
-        Hasil {{ run.scope
+        Hasil {{ strategyLabels[run.strategy].name }}, {{ run.scope
         }}<template v-if="run.datasets.length > 1">, {{ run.datasets.length }} saham</template>
       </h2>
-      <p class="mt-1 max-w-prose text-sm text-muted">{{ describeSettings(run.settings) }}.</p>
+      <p class="mt-1 max-w-prose text-sm text-muted">
+        {{ describeSettings(run.strategy, run.settings) }}.
+      </p>
       <p v-if="isOutdated" class="mt-2 font-semibold">
         Pengaturan sudah berubah sejak backtest ini dijalankan. Jalankan lagi untuk memakai yang
         baru.
@@ -207,7 +235,7 @@ onBeforeUnmount(store.cancel)
       </p>
       <p v-if="run.inSample.untestedCodes.length" class="mt-2">
         Data tidak mencukupi di data awal untuk {{ run.inSample.untestedCodes.join(', ') }}. Uji
-        baru dimulai setelah {{ getMinimumCandles(run.settings.swing) }} hari bursa.
+        baru dimulai setelah {{ getMinimumCandles(run.strategy, run.settings) }} hari bursa.
       </p>
 
       <div class="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2">
@@ -291,16 +319,24 @@ onBeforeUnmount(store.cancel)
           Data akhir
         </label>
       </fieldset>
-      <BacktestDetail class="mt-4" :result="shownResult" />
+      <BacktestDetail class="mt-4" :strategy="run.strategy" :result="shownResult" />
     </section>
+
+    <StrategyComparison v-if="run.comparison" class="mt-10" :comparison="run.comparison" />
 
     <section class="mt-10 max-w-prose" aria-labelledby="method-title">
       <h2 id="method-title" class="text-lg font-bold">Cara hitung dan batasannya</h2>
       <ul class="mt-2 list-disc space-y-2 pl-5">
-        <li>
+        <li v-if="run.strategy === 'swing'">
           Beli di harga buka hari bursa setelah sinyal. Stop aktif sejak hari beli, target sejak
           hari kedua. Kalau keduanya kena di hari yang sama, dianggap kena stop lebih dulu.
         </li>
+        <li v-else>
+          Beli di harga buka hari bursa setelah sinyal, lalu jual di hari yang sama: di stop, di
+          target, atau saat penutupan. Data harian tidak menunjukkan urutan harga dalam sehari.
+          Kalau stop dan target sama-sama kena, dianggap kena stop lebih dulu.
+        </li>
+        <li>Uang hasil jual dianggap langsung bisa dipakai lagi di hari bursa berikutnya.</li>
         <li>
           Kalau harga terkunci di batas bawah (ARB) atau saham tidak diperdagangkan, posisi baru
           dijual di hari berikutnya yang memungkinkan.
@@ -356,13 +392,13 @@ onBeforeUnmount(store.cancel)
         <tbody>
           <tr v-for="record in records" :key="record.testedAt" class="border-b border-line">
             <th scope="row" class="py-2 pr-4 text-left align-top whitespace-nowrap">
-              {{ record.scope }}
+              {{ strategyLabels[record.strategy].name }}, {{ record.scope }}
               <span class="block text-sm font-normal text-muted">
                 {{ formatDateTime(record.testedAt) }}
               </span>
             </th>
             <td class="py-2 text-left align-top text-sm">
-              {{ describeSettings(record.settings) }}
+              {{ describeSettings(record.strategy, record.settings) }}
             </td>
             <td
               v-for="(metrics, period) in {

@@ -3,13 +3,17 @@ import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PriceChart from '@/components/PriceChart.vue'
-import SwingSignal from '@/components/SwingSignal.vue'
+import StrategySignal from '@/components/StrategySignal.vue'
 import WatchlistButton from '@/components/WatchlistButton.vue'
 import { useNow } from '@/composables/useNow'
+import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { holidayCalendars, tradingHours } from '@/config/exchange'
-import { computeIndicators } from '@/core/indicators/indicators'
 import { getDataStatus } from '@/core/market/dataStatus'
-import { getSwingSignal } from '@/core/strategies/swing'
+import {
+  computeStrategyIndicators,
+  getIndicatorPeriods,
+  getSignal,
+} from '@/core/strategies/strategies'
 import { useMarketStore } from '@/stores/market'
 import { useSettingsStore } from '@/stores/settings'
 import {
@@ -59,14 +63,23 @@ const status = computed(() => {
   }[getDataStatus(data.value, now.value, settings.value.general.maxDelayMinutes)]
 })
 
+const strategy = useStrategyQuery()
+const periods = computed(() => getIndicatorPeriods(strategy.value, settings.value))
 const indicators = computed(() =>
-  data.value ? computeIndicators(data.value.candles, settings.value.swing) : [],
+  data.value ? computeStrategyIndicators(strategy.value, data.value.candles, settings.value) : [],
 )
 const needsIndex = computed(() => settings.value.general.rejectBearishMarket)
-const swingSignal = computed(() => {
+const signal = computed(() => {
   const isIndexPending = needsIndex.value && !index.value && !indexError.value
   if (!data.value || isIndexPending) return null
-  return getSwingSignal(data.value, indicators.value, settings.value, conditions.value, now.value)
+  return getSignal(
+    strategy.value,
+    data.value,
+    indicators.value,
+    settings.value,
+    conditions.value,
+    now.value,
+  )
 })
 const isCalendarVerified = [tradingHours, ...holidayCalendars].every(({ verified }) => verified)
 
@@ -112,11 +125,12 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
       {{ error }} Angka di halaman ini masih dari pengambilan sebelumnya.
     </p>
 
-    <SwingSignal
-      v-if="swingSignal"
+    <StrategySignal
+      v-if="signal"
+      v-model:strategy="strategy"
       class="mt-10"
       :code="data.code"
-      :signal="swingSignal"
+      :signal="signal"
       :settings="settings"
       :candle-count="data.candles.length"
       :now="now"
@@ -127,8 +141,8 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
       <PriceChart
         :candles="data.candles"
         :indicators="indicators"
-        :ema-fast-period="settings.swing.emaFast"
-        :ema-slow-period="settings.swing.emaSlow"
+        :ema-fast-period="periods.emaFast"
+        :ema-slow-period="periods.emaSlow"
       />
     </section>
 

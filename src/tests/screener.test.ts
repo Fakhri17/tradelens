@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { screenSwing, sortRows, type ScreenerRow } from '@/core/screener/screener'
+import { screenStock, sortRows, type ScreenerRow } from '@/core/screener/screener'
 import type { MarketConditions } from '@/core/market/condition'
 import { settingsSchema, type Settings } from '@/schemas/settings'
 import {
   NO_CONDITIONS,
   shortSettings,
   SIGNAL_INDEX,
+  stockWithBpjsSignal,
   stockWithSignal,
   TRADING_DATES,
 } from './backtestFixture'
@@ -28,7 +29,7 @@ const change = (overrides: {
   })
 
 const screen = (settings = shortSettings, market = conditions('bullish'), now = EVENING) =>
-  screenSwing('TEST', stockWithSignal([]), settings, market, now)
+  screenStock('swing', 'TEST', stockWithSignal([]), settings, market, now)
 
 describe('screener status', () => {
   it('meets the criteria on the signal day', () => {
@@ -55,11 +56,34 @@ describe('screener status', () => {
   })
 
   it('separates missing, stale and short data, without a score', () => {
-    const missing = screenSwing('TEST', null, shortSettings, NO_CONDITIONS, EVENING)
+    const missing = screenStock('swing', 'TEST', null, shortSettings, NO_CONDITIONS, EVENING)
     expect(missing).toMatchObject({ status: 'unavailable', signal: null, score: null })
     const nextEvening = Date.parse(`${TRADING_DATES[SIGNAL_INDEX + 1]}T20:00:00+07:00`)
     expect(screen(shortSettings, NO_CONDITIONS, nextEvening).status).toBe('unavailable')
     expect(screen(settingsSchema.parse({})).status).toBe('insufficient')
+  })
+})
+
+describe('BPJS status', () => {
+  const screenBpjs = (rules: Partial<Settings['bpjs']> = {}) => {
+    const settings = settingsSchema.parse({
+      swing: shortSettings.swing,
+      bpjs: { ...shortSettings.bpjs, ...rules },
+    })
+    return screenStock('bpjs', 'TEST', stockWithBpjsSignal([]), settings, NO_CONDITIONS, EVENING)
+  }
+
+  it('meets the criteria, or watches a rising stock without a strong close or volume', () => {
+    expect(screenBpjs().status).toBe('met')
+    expect(screenBpjs({ minRangePositionPercent: 90 }).status).toBe('watch')
+    expect(screenBpjs({ volumeMultiplier: 2 }).status).toBe('watch')
+  })
+
+  it('rates the trend from its own EMA', () => {
+    const { signal, scoreParts } = screenBpjs()
+    const { emaFast, atr } = signal!.indicators
+    const trend = scoreParts.find(({ key }) => key === 'trend')!
+    expect(trend.points).toBeCloseTo((trend.maximum * (1040 - emaFast!)) / atr! / 3, 9)
   })
 })
 
@@ -99,7 +123,7 @@ describe('score', () => {
 
 it('sorts by the chosen value, then code, with missing values last', () => {
   const row = (code: string, score: number | null): ScreenerRow => ({
-    ...screenSwing(code, null, shortSettings, NO_CONDITIONS, EVENING),
+    ...screenStock('swing', code, null, shortSettings, NO_CONDITIONS, EVENING),
     score,
   })
   const rows = [row('CCCC', null), row('BBBB', 40), row('AAAA', 40), row('DDDD', 90)]

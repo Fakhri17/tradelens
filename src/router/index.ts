@@ -16,7 +16,7 @@ const router = createRouter({
       path: '/screener',
       name: 'screener',
       component: () => import('@/views/ScreenerView.vue'),
-      meta: { title: 'Screener Swing' },
+      meta: { title: 'Screener' },
     },
     {
       path: '/watchlist',
@@ -29,7 +29,7 @@ const router = createRouter({
       name: 'backtest',
       component: () => import('@/views/BacktestView.vue'),
       props: ({ query }) => ({ initialCode: stockCodeSchema.safeParse(query.kode).data ?? null }),
-      meta: { title: 'Backtest Swing' },
+      meta: { title: 'Backtest' },
     },
     {
       path: '/pengaturan',

@@ -3,7 +3,7 @@ import { shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 
-import SwingScreener from '@/components/SwingScreener.vue'
+import StockScreener from '@/components/StockScreener.vue'
 import { useWatchlistStore } from '@/stores/watchlist'
 
 const { codes } = storeToRefs(useWatchlistStore())
@@ -16,10 +16,10 @@ watch(codes, (value) => (shownCodes.value ??= value), { immediate: true })
 <template>
   <h1 class="text-2xl font-bold">Watchlist</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Saham yang Anda simpan sendiri, diperiksa dengan aturan Swing. Daftarnya disimpan di browser ini
-    saja.
+    Saham yang Anda simpan sendiri, diperiksa dengan aturan yang sama seperti Screener. Daftarnya
+    disimpan di browser ini saja.
   </p>
-  <SwingScreener v-if="shownCodes?.length" class="mt-6" :codes="shownCodes" />
+  <StockScreener v-if="shownCodes?.length" class="mt-6" :codes="shownCodes" />
   <p v-else-if="shownCodes" class="mt-6 max-w-prose">
     Watchlist masih kosong. Tambahkan saham dari
     <RouterLink

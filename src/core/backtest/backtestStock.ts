@@ -1,11 +1,22 @@
+import { Decimal } from 'decimal.js'
+
 import type { Candle, MarketData } from '../../schemas/market'
 import type { Settings } from '../../schemas/settings'
-import { computeIndicators, type IndicatorRow } from '../indicators/indicators'
+import type { StrategyName } from '../../schemas/strategy'
+import type { IndicatorRow } from '../indicators/indicators'
 import { countTradingDays, previousTradingDay } from '../market/calendar'
 import { getClosedCandles } from '../market/dataStatus'
 import type { MarketConditions } from '../market/condition'
 import { getPriceLimits } from '../market/priceRules'
-import { evaluateSwing, getMinimumCandles, getSwingLevels, isSwingMet } from '../strategies/swing'
+import {
+  computeStrategyIndicators,
+  evaluateCriteria,
+  getLevels,
+  getMinimumCandles,
+  getTradeRules,
+  isMet,
+} from '../strategies/strategies'
+import type { TradeRules } from '../strategies/strategy'
 import { simulateBuyAndHold } from './buyAndHold'
 import {
   executeBuy,
@@ -32,7 +43,7 @@ export interface Trade extends Position {
   exitReason: ExitReason
 }
 
-export type SkipReason = 'noCandle' | 'suspended' | 'upperLimit' | 'tooExpensive'
+export type SkipReason = 'noCandle' | 'suspended' | 'upperLimit' | 'gapUp' | 'tooExpensive'
 
 export interface SkippedSignal {
   code: string
@@ -50,18 +61,20 @@ export interface StockBacktest {
 interface ExitPlan {
   stop: number
   target: number
+  targetFromDay: number
   maxHoldingDays: number
   isStopMissed: boolean
 }
 
 function findExit(candle: Candle, day: number, plan: ExitPlan) {
   const { open, high, low, close } = candle
-  const { stop, target, maxHoldingDays, isStopMissed } = plan
+  const { stop, target, targetFromDay, maxHoldingDays, isStopMissed } = plan
+  const isTargetActive = day >= targetFromDay
   if (isStopMissed) return { reason: 'stop', price: open } as const
   if (day > maxHoldingDays) return { reason: 'time', price: open } as const
-  if (day > 1 && open >= target) return { reason: 'target', price: open } as const
+  if (isTargetActive && open >= target) return { reason: 'target', price: open } as const
   if (low <= stop) return { reason: 'stop', price: Math.min(open, stop) } as const
-  if (day > 1 && high >= target) return { reason: 'target', price: target } as const
+  if (isTargetActive && high >= target) return { reason: 'target', price: target } as const
   if (day === maxHoldingDays) return { reason: 'time', price: close } as const
   return null
 }
@@ -71,8 +84,9 @@ function simulateTrade(
   candles: Candle[],
   signalIndex: number,
   last: number,
-  { atr, averageValue }: IndicatorRow,
-  { general, swing, backtest }: Settings,
+  indicators: IndicatorRow,
+  rules: TradeRules,
+  { general, backtest }: Settings,
 ): Trade | SkipReason {
   const signal = candles[signalIndex]!
   const entryIndex = signalIndex + 1
@@ -82,18 +96,21 @@ function simulateTrade(
 
   const entryLimits = getPriceLimits(first, signal.close)
   if (entryLimits.upper.lte(first.open)) return 'upperLimit'
+  const gapPercent = new Decimal(first.open).div(signal.close).minus(1).times(100)
+  if (gapPercent.gt(rules.maxGapPercent)) return 'gapUp'
 
   const entry = executeBuy(first.open, entryLimits, general.slippageTicks)
   const budget = Math.min(
     backtest.capitalPerStockMillion * 1_000_000,
-    averageValue! * MAX_SHARE_OF_DAILY_VALUE,
+    indicators.averageValue! * MAX_SHARE_OF_DAILY_VALUE,
   )
   const shares = getAffordableShares(entry.fill, budget, general.buyFeePercent)
   if (shares === 0) return 'tooExpensive'
 
   const plan: ExitPlan = {
-    ...getSwingLevels(entry.fill, atr!, swing),
-    maxHoldingDays: swing.maxHoldingDays,
+    ...getLevels(rules, entry.fill, indicators),
+    targetFromDay: rules.targetFromDay,
+    maxHoldingDays: rules.maxHoldingDays,
     isStopMissed: false,
   }
 
@@ -132,26 +149,28 @@ function simulateTrade(
 }
 
 export function backtestStock(
+  strategy: StrategyName,
   data: MarketData,
   settings: Settings,
   { from, to }: Period,
   conditions: MarketConditions,
 ): StockBacktest {
   const candles = getClosedCandles(data)
-  const indicators = computeIndicators(candles, settings.swing)
+  const indicators = computeStrategyIndicators(strategy, candles, settings)
+  const rules = getTradeRules(strategy, settings)
   const start = Math.max(
     candles.filter(({ date }) => date < from).length,
-    getMinimumCandles(settings.swing) - 1,
+    getMinimumCandles(strategy, settings) - 1,
   )
   const last = candles.filter(({ date }) => date <= to).length - 1
   const trades: Trade[] = []
   const skipped: SkippedSignal[] = []
 
   for (let index = start; index <= last; index++) {
-    const criteria = evaluateSwing(candles, indicators, index, settings, conditions)
-    if (!criteria || !isSwingMet(criteria)) continue
+    const criteria = evaluateCriteria(strategy, candles, indicators, index, settings, conditions)
+    if (!criteria || !isMet(criteria)) continue
 
-    const result = simulateTrade(data, candles, index, last, indicators[index]!, settings)
+    const result = simulateTrade(data, candles, index, last, indicators[index]!, rules, settings)
     if (typeof result === 'string') {
       skipped.push({ code: data.code, signalDate: candles[index]!.date, reason: result })
       continue

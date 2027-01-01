@@ -42,7 +42,7 @@ describe('loading', () => {
       return Response.json(stock(codeOf(input)))
     })
     const store = useBacktestStore()
-    await store.start(LQ45_SCOPE, shortSettings)
+    await store.start('swing', LQ45_SCOPE, shortSettings)
     expect(peak).toBe(5)
     expect(store.run?.failures).toMatchObject([{ code: 'BBCA' }])
     expect(store.run?.datasets.map(({ code }) => code)).toEqual(
@@ -53,8 +53,8 @@ describe('loading', () => {
 
   it('uses fresh cached prices without another request', async () => {
     const store = useBacktestStore()
-    await store.start('BBCA', shortSettings)
-    await store.start('BBCA', shortSettings)
+    await store.start('swing', 'BBCA', shortSettings)
+    await store.start('swing', 'BBCA', shortSettings)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -63,21 +63,21 @@ describe('loading', () => {
       Response.json({ error: { code: 'NOT_FOUND', message: 'Tidak ada.' } }, { status: 404 }),
     )
     const store = useBacktestStore()
-    await store.start('ZZZZ', shortSettings)
+    await store.start('swing', 'ZZZZ', shortSettings)
     expect(store).toMatchObject({ run: null, error: 'Tidak ada.', progress: null })
   })
 
   it('reports a history that is too short to test', async () => {
     fetchMock.mockImplementation(async () => Response.json(stockWithSignal([])))
     const store = useBacktestStore()
-    await store.start('TEST', shortSettings)
+    await store.start('swing', 'TEST', shortSettings)
     expect(store.run).toBeNull()
     expect(store.error).toContain('terlalu pendek')
   })
 
   it('stops asking for more stocks after it is cancelled', async () => {
     const store = useBacktestStore()
-    const pending = store.start(LQ45_SCOPE, shortSettings)
+    const pending = store.start('swing', LQ45_SCOPE, shortSettings)
     store.cancel()
     await pending
     expect(store).toMatchObject({ run: null, progress: null })
@@ -93,9 +93,9 @@ describe('the IHSG filter', () => {
 
   it('asks for the index only when the filter is on', async () => {
     const store = useBacktestStore()
-    await store.start('BBCA', shortSettings)
+    await store.start('swing', 'BBCA', shortSettings)
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(['/api/saham?kode=BBCA'])
-    await store.start('BBCA', settings)
+    await store.start('swing', 'BBCA', settings)
     expect(fetchMock).toHaveBeenLastCalledWith('/api/saham?kode=COMPOSITE', expect.anything())
     expect(store.run).not.toBeNull()
   })
@@ -103,16 +103,27 @@ describe('the IHSG filter', () => {
   it('does not run without the index', async () => {
     fetchMock.mockRejectedValue(new Error('offline'))
     const store = useBacktestStore()
-    await store.start('BBCA', settings)
+    await store.start('swing', 'BBCA', settings)
     expect(store).toMatchObject({ run: null, progress: null })
     expect(store.error).toContain('IHSG')
   })
 })
 
+it('runs and records the chosen strategy, next to a comparison of all', async () => {
+  const store = useBacktestStore()
+  await store.start('bpjs', 'BBCA', shortSettings)
+  expect(store.run?.comparison?.strategies.map(({ strategy }) => strategy)).toEqual([
+    'swing',
+    'bpjs',
+  ])
+  await store.testOutOfSample()
+  expect(await readBacktestRecords()).toMatchObject([{ strategy: 'bpjs', scope: 'BBCA' }])
+})
+
 describe('the last 30% of the data', () => {
   it('stays untested until asked for, then is recorded once with its settings', async () => {
     const store = useBacktestStore()
-    await store.start('BBCA', shortSettings)
+    await store.start('swing', 'BBCA', shortSettings)
     expect(store.run).toMatchObject({ outOfSample: null, inSample: { metrics: { trades: 0 } } })
     expect(await readBacktestRecords()).toEqual([])
 
@@ -139,7 +150,7 @@ describe('the last 30% of the data', () => {
 
     vi.spyOn(database.backtests, 'add').mockRejectedValue(new Error('full'))
     const store = useBacktestStore()
-    await store.start('BBCA', shortSettings)
+    await store.start('swing', 'BBCA', shortSettings)
     await expect(store.testOutOfSample()).rejects.toThrow('full')
     expect(store.run?.outOfSample).not.toBeNull()
     expect(store.records).toHaveLength(1)
