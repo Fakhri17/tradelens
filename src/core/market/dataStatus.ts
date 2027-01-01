@@ -1,9 +1,13 @@
-import type { MarketData } from '../../schemas/market'
+import type { Candle, MarketData } from '../../schemas/market'
 import { getTradingTimes, previousTradingDay, toJakartaDate } from './calendar'
 
 const CACHE_MS = 5 * 60_000
 
 export type DataStatus = 'closing' | 'provisional' | 'delayed' | 'stale'
+
+export function getClosedCandles({ candles, isLastCandleProvisional }: MarketData): Candle[] {
+  return isLastCandleProvisional ? candles.slice(0, -1) : candles
+}
 
 function getActiveTimes(now: number) {
   const times = getTradingTimes(toJakartaDate(now))

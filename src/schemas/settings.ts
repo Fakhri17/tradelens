@@ -16,6 +16,9 @@ export const settingsSchema = z.object({
     .object({
       minAverageValueBillion: decimal(0, 10_000, 10),
       maxDelayMinutes: integer(1, 120, 15),
+      buyFeePercent: decimal(0, 5, 0.15),
+      sellFeePercent: decimal(0, 5, 0.25),
+      slippageTicks: integer(0, 10, 1),
     })
     .prefault({}),
   swing: z
@@ -28,10 +31,19 @@ export const settingsSchema = z.object({
       atrPeriod: integer(2, 100, 14),
       volumePeriod: integer(2, 100, 20),
       volumeMultiplier: decimal(0.1, 10, 1),
+      stopAtrMultiplier: decimal(0.5, 10, 1.5),
+      riskReward: decimal(0.5, 10, 1.5),
+      maxHoldingDays: integer(2, 60, 10),
     })
     .refine(({ emaFast, emaSlow }) => emaFast < emaSlow, {
       path: ['emaFast'],
       message: 'Periode EMA cepat harus lebih kecil dari EMA lambat.',
+    })
+    .prefault({}),
+  backtest: z
+    .object({
+      capitalPerStockMillion: decimal(1, 100_000, 10),
+      maxDrawdownPercent: decimal(1, 100, 20),
     })
     .prefault({}),
 })

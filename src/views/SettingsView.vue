@@ -8,7 +8,7 @@ import { useSettingsStore } from '@/stores/settings'
 const sections = [
   {
     key: 'general',
-    title: 'Filter umum',
+    title: 'Umum',
     fields: [
       {
         key: 'minAverageValueBillion',
@@ -19,6 +19,21 @@ const sections = [
         key: 'maxDelayMinutes',
         label: 'Batas keterlambatan data, dalam menit',
         hint: 'Saat bursa buka, data yang lebih lambat dari ini diberi label tertunda.',
+      },
+      {
+        key: 'buyFeePercent',
+        label: 'Fee beli, dalam persen',
+        hint: 'Biaya broker setiap kali membeli. Lihat tarif broker Anda.',
+      },
+      {
+        key: 'sellFeePercent',
+        label: 'Fee jual, dalam persen',
+        hint: 'Biaya broker setiap kali menjual, termasuk pajak penjualan.',
+      },
+      {
+        key: 'slippageTicks',
+        label: 'Slippage, dalam fraksi harga',
+        hint: 'Selisih harga saat order terisi. 1 berarti beli dan jual masing-masing lebih buruk satu fraksi.',
       },
     ],
   },
@@ -60,6 +75,37 @@ const sections = [
         key: 'atrPeriod',
         label: 'Periode ATR',
         hint: 'ATR adalah rata-rata lebar gerak harga dalam sehari.',
+      },
+      {
+        key: 'stopAtrMultiplier',
+        label: 'Jarak stop, dalam kali ATR',
+        hint: 'Stop adalah batas rugi. Angka lebih besar berarti batas rugi lebih jauh dari harga beli.',
+      },
+      {
+        key: 'riskReward',
+        label: 'Jarak target, dalam kali jarak stop',
+        hint: 'Angka 1,5 berarti target untung 1,5 kali lebih jauh daripada batas rugi.',
+      },
+      {
+        key: 'maxHoldingDays',
+        label: 'Paling lama ditahan, dalam hari bursa',
+        hint: 'Kalau stop dan target tidak kena, saham dijual di harga tutup hari ini. Hari beli dihitung hari ke-1.',
+      },
+    ],
+  },
+  {
+    key: 'backtest',
+    title: 'Backtest',
+    fields: [
+      {
+        key: 'capitalPerStockMillion',
+        label: 'Modal per saham, dalam juta rupiah',
+        hint: 'Dipakai untuk setiap trade dan dibulatkan ke bawah menjadi lot.',
+      },
+      {
+        key: 'maxDrawdownPercent',
+        label: 'Batas drawdown, dalam persen',
+        hint: 'Drawdown adalah penurunan modal dari titik tertingginya. Di atas angka ini muncul peringatan.',
       },
     ],
   },
@@ -105,7 +151,7 @@ function reset() {
 <template>
   <h1 class="text-2xl font-bold">Pengaturan</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Dipakai untuk menghitung sinyal di halaman saham dan disimpan di browser ini saja.
+    Dipakai untuk menghitung sinyal dan backtest, dan disimpan di browser ini saja.
   </p>
 
   <form class="mt-8 max-w-2xl" novalidate @submit.prevent="submit">

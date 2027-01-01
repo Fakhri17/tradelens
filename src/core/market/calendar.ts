@@ -25,6 +25,12 @@ export function previousTradingDay(date: string): string {
   return toIsoDate(time)
 }
 
+export function countTradingDays(after: string, until: string): number {
+  let count = 0
+  for (let date = until; date > after; date = previousTradingDay(date)) count++
+  return count
+}
+
 export function getTradingTimes(date: string) {
   if (!isTradingDay(date)) return null
   const schedule = weekdayOf(date) === 5 ? tradingHours.friday : tradingHours.regular

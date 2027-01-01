@@ -14,7 +14,8 @@ import {
   formatSignedPercent,
 } from '@/utils/format'
 
-const { signal, settings, candleCount } = defineProps<{
+const { code, signal, settings, candleCount } = defineProps<{
+  code: string
   signal: SwingSignal
   settings: Settings
   candleCount: number
@@ -132,8 +133,13 @@ const otherIndicators = computed(() => {
     </template>
 
     <p class="mt-3 text-sm text-muted">
-      Kriteria ini belum diuji lewat backtest, jadi belum diketahui apakah menguntungkan. Angkanya
-      bisa diubah di
+      Memenuhi kriteria bukan berarti akan untung. Lihat hasil ujinya di
+      <RouterLink
+        :to="{ name: 'backtest', query: { kode: code } }"
+        class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
+        >Backtest</RouterLink
+      >
+      atau ubah kriterianya di
       <RouterLink
         :to="{ name: 'settings' }"
         class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"

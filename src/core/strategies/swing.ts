@@ -24,9 +24,16 @@ export type SwingSignal =
     }
 
 // Moving averages start from a simple average; after three periods that seed barely matters.
-export function getMinimumCandles({ emaSlow, rsiPeriod, volumePeriod }: Settings['swing']): number {
-  return 3 * Math.max(emaSlow, rsiPeriod, volumePeriod)
+export function getMinimumCandles({
+  emaSlow,
+  rsiPeriod,
+  atrPeriod,
+  volumePeriod,
+}: Settings['swing']): number {
+  return 3 * Math.max(emaSlow, rsiPeriod, atrPeriod, volumePeriod)
 }
+
+export const isSwingMet = (criteria: SwingCriteria) => Object.values(criteria).every(Boolean)
 
 export function evaluateSwing(
   candles: Candle[],
@@ -39,12 +46,13 @@ export function evaluateSwing(
   const previousRsi = indicators[index - 1]?.rsi ?? null
   if (!candle || !current || index + 1 < getMinimumCandles(swing)) return null
 
-  const { emaFast, emaSlow, rsi, relativeVolume, averageValue } = current
+  const { emaFast, emaSlow, rsi, atr, relativeVolume, averageValue } = current
   if (
     emaFast === null ||
     emaSlow === null ||
     rsi === null ||
     previousRsi === null ||
+    atr === null ||
     relativeVolume === null ||
     averageValue === null
   ) {
@@ -75,6 +83,6 @@ export function getSwingSignal(
   const criteria = evaluateSwing(data.candles, indicators, index, settings)
   if (!candle || !current || previousRsi === null || !criteria) return { status: 'insufficient' }
 
-  const status = Object.values(criteria).every(Boolean) ? 'met' : 'unmet'
+  const status = isSwingMet(criteria) ? 'met' : 'unmet'
   return { status, candle, indicators: current, previousRsi, criteria }
 }

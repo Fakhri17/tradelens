@@ -4,6 +4,11 @@ import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import { useSettingsStore } from '@/stores/settings'
 
+const pages = [
+  { name: 'backtest', label: 'Backtest' },
+  { name: 'settings', label: 'Pengaturan' },
+]
+
 const router = useRouter()
 const code = ref('')
 
@@ -29,10 +34,12 @@ async function openStock() {
             TradeLens
           </RouterLink>
           <RouterLink
-            :to="{ name: 'settings' }"
+            v-for="{ name, label } in pages"
+            :key="name"
+            :to="{ name }"
             class="flex min-h-11 items-center hover:underline active:text-accent aria-[current=page]:font-semibold aria-[current=page]:underline"
           >
-            Pengaturan
+            {{ label }}
           </RouterLink>
         </nav>
         <form class="flex items-end gap-2" @submit.prevent="openStock">

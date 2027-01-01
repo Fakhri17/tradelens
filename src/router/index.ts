@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { stockCodeSchema } from '@/schemas/market'
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -9,6 +11,13 @@ const router = createRouter({
       name: 'stock',
       component: () => import('@/views/StockDetailView.vue'),
       props: ({ params }) => ({ code: String(params.kode).toUpperCase() }),
+    },
+    {
+      path: '/backtest',
+      name: 'backtest',
+      component: () => import('@/views/BacktestView.vue'),
+      props: ({ query }) => ({ initialCode: stockCodeSchema.safeParse(query.kode).data ?? null }),
+      meta: { title: 'Backtest Swing' },
     },
     {
       path: '/pengaturan',

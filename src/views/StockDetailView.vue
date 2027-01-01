@@ -108,6 +108,7 @@ watch(
     <SwingSignal
       v-if="swingSignal"
       class="mt-10"
+      :code="data.code"
       :signal="swingSignal"
       :settings="settings"
       :candle-count="data.candles.length"

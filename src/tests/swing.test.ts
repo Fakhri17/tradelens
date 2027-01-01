@@ -83,6 +83,7 @@ describe('evaluateSwing', () => {
 
   it('uses changed settings', () => {
     const settings = {
+      ...defaultSettings,
       general: { ...defaultSettings.general, minAverageValueBillion: 11 },
       swing: { ...defaultSettings.swing, volumeMultiplier: 1.5 },
     }

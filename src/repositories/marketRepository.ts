@@ -1,8 +1,15 @@
+import { isCacheFresh } from '@/core/market/dataStatus'
 import { database } from '@/lib/indexeddb/database'
 import { marketDataSchema, type MarketData } from '@/schemas/market'
 import { getMarketData } from '@/services/api/marketApi'
 
 export const MAX_CACHED_STOCKS = 100
+const SIMULTANEOUS_LOADS = 5
+
+export interface LoadFailure {
+  code: string
+  message: string
+}
 
 export async function readCachedMarketData(code: string): Promise<MarketData | null> {
   try {
@@ -31,4 +38,34 @@ export async function refreshMarketData(code: string): Promise<MarketData> {
   const data = await getMarketData(code)
   await cacheMarketData(data)
   return data
+}
+
+async function loadMarketData(code: string): Promise<MarketData> {
+  const cached = await readCachedMarketData(code)
+  return cached && isCacheFresh(cached, Date.now()) ? cached : refreshMarketData(code)
+}
+
+export async function loadMarketDataBatch(
+  codes: string[],
+  onProgress: (done: number) => void,
+  isCancelled: () => boolean,
+): Promise<{ datasets: MarketData[]; failures: LoadFailure[] }> {
+  const queue = [...codes]
+  const loaded = new Map<string, MarketData>()
+  const failures: LoadFailure[] = []
+
+  async function loadNext() {
+    while (queue.length && !isCancelled()) {
+      const code = queue.shift()!
+      try {
+        loaded.set(code, await loadMarketData(code))
+      } catch (error) {
+        failures.push({ code, message: error instanceof Error ? error.message : String(error) })
+      }
+      onProgress(loaded.size + failures.length)
+    }
+  }
+
+  await Promise.all(Array.from({ length: SIMULTANEOUS_LOADS }, loadNext))
+  return { datasets: codes.flatMap((code) => loaded.get(code) ?? []), failures }
 }

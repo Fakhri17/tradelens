@@ -15,9 +15,15 @@ beforeEach(async () => {
 
 afterEach(() => vi.restoreAllMocks())
 
-it('starts with the documented Swing defaults', () => {
+it('starts with the documented defaults', () => {
   expect(defaultSettings).toEqual({
-    general: { minAverageValueBillion: 10, maxDelayMinutes: 15 },
+    general: {
+      minAverageValueBillion: 10,
+      maxDelayMinutes: 15,
+      buyFeePercent: 0.15,
+      sellFeePercent: 0.25,
+      slippageTicks: 1,
+    },
     swing: {
       emaFast: 20,
       emaSlow: 50,
@@ -26,7 +32,11 @@ it('starts with the documented Swing defaults', () => {
       atrPeriod: 14,
       volumePeriod: 20,
       volumeMultiplier: 1,
+      stopAtrMultiplier: 1.5,
+      riskReward: 1.5,
+      maxHoldingDays: 10,
     },
+    backtest: { capitalPerStockMillion: 10, maxDrawdownPercent: 20 },
   })
 })
 
