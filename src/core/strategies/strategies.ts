@@ -106,6 +106,19 @@ export function evaluateCriteria(
   )
 }
 
+// Every day that met all rules, even where a backtest would still hold an earlier purchase.
+export const getSignalDates = (
+  strategy: StrategyName,
+  candles: Candle[],
+  indicators: IndicatorRow[],
+  settings: Settings,
+  conditions: MarketConditions,
+): string[] =>
+  candles.flatMap(({ date }, index) => {
+    const criteria = evaluateCriteria(strategy, candles, indicators, index, settings, conditions)
+    return criteria && isMet(criteria) ? [date] : []
+  })
+
 export function getLevels({ levels }: TradeRules, entry: Decimal, indicators: IndicatorRow) {
   if (!levels) return { stop: null, target: null, targetFromDay: 1 }
   const stop = roundToTick(levels.getStop(entry, indicators), 'down')

@@ -10,10 +10,13 @@ import { useNow } from '@/composables/useNow'
 import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { theme } from '@/composables/useTheme'
 import { isCalendarVerified } from '@/config/exchange'
+import { strategyLabels } from '@/config/strategies'
+import { getClosedCandles } from '@/core/market/dataStatus'
 import {
   computeStrategyIndicators,
   getIndicatorPeriods,
   getSignal,
+  getSignalDates,
 } from '@/core/strategies/strategies'
 import { useMarketStore } from '@/stores/market'
 import { useSettingsStore } from '@/stores/settings'
@@ -47,6 +50,24 @@ const signal = computed(() => {
     conditions.value,
     now.value,
   )
+})
+
+// Null while the IHSG filter has no data to judge with, which is not the same as no signals.
+const pastSignalDates = computed(() => {
+  if (!data.value || (needsIndex.value && !conditions.value.size)) return null
+  return getSignalDates(
+    strategy.value,
+    getClosedCandles(data.value),
+    indicators.value,
+    settings.value,
+    conditions.value,
+  )
+})
+const signalDates = computed(() => {
+  const dates = pastSignalDates.value
+  const current = signal.value
+  if (!dates || current?.status !== 'met' || dates.includes(current.candle.date)) return dates
+  return [...dates, current.candle.date]
 })
 
 watch(
@@ -107,6 +128,10 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
         :indicators="indicators"
         :ema-fast-period="periods.emaFast"
         :ema-slow-period="periods.emaSlow"
+        :rsi-period="periods.rsiPeriod"
+        :rsi-level="settings.swing.rsiLevel"
+        :strategy-name="strategyLabels[strategy].name"
+        :signal-dates="signalDates"
       />
     </section>
 

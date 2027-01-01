@@ -3,21 +3,39 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import {
   CandlestickSeries,
   createChart,
+  createSeriesMarkers,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type Time,
 } from 'lightweight-charts'
 
 import type { IndicatorRow } from '@/core/indicators/indicators'
 import type { Candle } from '@/schemas/market'
 import { formatCompact, formatDate, formatNumber } from '@/utils/format'
 
-const { candles, indicators, emaFastPeriod, emaSlowPeriod } = defineProps<{
+const {
+  candles,
+  indicators,
+  emaFastPeriod,
+  emaSlowPeriod,
+  rsiPeriod,
+  rsiLevel,
+  strategyName,
+  signalDates,
+} = defineProps<{
   candles: Candle[]
   indicators: IndicatorRow[]
   emaFastPeriod: number
   emaSlowPeriod: number
+  rsiPeriod: number
+  rsiLevel: number
+  strategyName: string
+  signalDates: string[] | null
 }>()
 
 const container = useTemplateRef('container')
@@ -26,7 +44,8 @@ const readout = computed(() => {
   const candle = candles.at(shownIndex.value)
   const row = indicators.at(shownIndex.value)
   if (!candle || !row) return []
-  const formatEma = (value: number | null) => (value === null ? 'Belum ada' : formatNumber(value))
+  const show = (value: number | null) => (value === null ? 'Belum ada' : formatNumber(value))
+  const signal = signalDates?.includes(candle.date) ? 'Ada' : 'Tidak ada'
   return [
     { label: 'Tanggal', value: formatDate(candle.date) },
     { label: 'Buka', value: formatNumber(candle.open) },
@@ -34,8 +53,10 @@ const readout = computed(() => {
     { label: 'Terendah', value: formatNumber(candle.low) },
     { label: 'Tutup', value: formatNumber(candle.close) },
     { label: 'Volume', value: formatCompact(candle.volume) },
-    { label: `EMA ${emaFastPeriod}`, value: formatEma(row.emaFast), line: 'bg-ema-fast' },
-    { label: `EMA ${emaSlowPeriod}`, value: formatEma(row.emaSlow), line: 'bg-ema-slow' },
+    { label: `EMA ${emaFastPeriod}`, value: show(row.emaFast), line: 'bg-ema-fast' },
+    { label: `EMA ${emaSlowPeriod}`, value: show(row.emaSlow), line: 'bg-ema-slow' },
+    { label: `RSI ${rsiPeriod}`, value: show(row.rsi), line: 'bg-muted' },
+    { label: `Sinyal ${strategyName}`, value: signalDates ? signal : 'Belum dihitung' },
   ]
 })
 
@@ -44,8 +65,12 @@ let priceSeries: ISeriesApi<'Candlestick'> | undefined
 let volumeSeries: ISeriesApi<'Histogram'> | undefined
 let emaFastSeries: ISeriesApi<'Line'> | undefined
 let emaSlowSeries: ISeriesApi<'Line'> | undefined
+let rsiSeries: ISeriesApi<'Line'> | undefined
+let rsiLevelLine: IPriceLine | undefined
+let signalMarkers: ISeriesMarkersPluginApi<Time> | undefined
+let markerColor = ''
 
-function toLine(key: 'emaFast' | 'emaSlow') {
+function toLine(key: 'emaFast' | 'emaSlow' | 'rsi') {
   return candles.flatMap(({ date }, index) => {
     const value = indicators[index]?.[key] ?? null
     return value === null ? [] : [{ time: date, value }]
@@ -59,6 +84,16 @@ function renderSeries() {
   volumeSeries?.setData(candles.map(({ date, volume }) => ({ time: date, value: volume })))
   emaFastSeries?.setData(toLine('emaFast'))
   emaSlowSeries?.setData(toLine('emaSlow'))
+  rsiSeries?.setData(toLine('rsi'))
+  rsiLevelLine?.applyOptions({ price: rsiLevel })
+  signalMarkers?.setMarkers(
+    (signalDates ?? []).map((date) => ({
+      time: date,
+      position: 'belowBar',
+      shape: 'circle',
+      color: markerColor,
+    })),
+  )
 }
 
 onMounted(() => {
@@ -109,22 +144,41 @@ onMounted(() => {
     },
     1,
   )
-  chart.panes()[0]?.setStretchFactor(3)
+  rsiSeries = chart.addSeries(
+    LineSeries,
+    {
+      ...lineOptions,
+      color: color('muted'),
+      priceFormat: { type: 'custom', minMove: 1, formatter: formatNumber },
+      autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+    },
+    2,
+  )
+  rsiLevelLine = rsiSeries.createPriceLine({
+    price: rsiLevel,
+    color: color('muted'),
+    lineWidth: 1,
+    lineStyle: LineStyle.Dashed,
+  })
+  markerColor = color('accent')
+  signalMarkers = createSeriesMarkers(priceSeries)
+  chart.panes()[0]?.setStretchFactor(4)
   chart.panes()[1]?.setStretchFactor(1)
+  chart.panes()[2]?.setStretchFactor(1)
   chart.subscribeCrosshairMove(({ time }) => {
     shownIndex.value = candles.findIndex(({ date }) => date === time)
   })
   renderSeries()
 })
 
-watch(() => [candles, indicators], renderSeries)
+watch(() => [candles, indicators, signalDates, rsiLevel], renderSeries)
 
 onBeforeUnmount(() => chart?.remove())
 </script>
 
 <template>
   <figure>
-    <dl class="grid grid-cols-3 gap-x-4 gap-y-2 border-y border-line py-3 sm:grid-cols-8">
+    <dl class="grid grid-cols-3 gap-x-4 gap-y-2 border-y border-line py-3 sm:grid-cols-5">
       <div v-for="{ label, value, line } in readout" :key="label">
         <dt class="text-sm whitespace-nowrap text-muted">
           {{ label }}
@@ -133,11 +187,29 @@ onBeforeUnmount(() => chart?.remove())
         <dd class="font-semibold">{{ value }}</dd>
       </div>
     </dl>
-    <div ref="container" class="h-96 bg-surface sm:h-[30rem]"></div>
+    <div ref="container" class="h-[28rem] bg-surface sm:h-[36rem]"></div>
     <figcaption class="mt-2 text-sm text-muted">
       Badan kosong hijau: harga tutup di atas atau sama dengan harga buka. Badan isi merah: tutup di
-      bawah buka. Batang abu-abu: volume dalam lembar. Sentuh atau arahkan kursor ke grafik untuk
-      melihat angka hari lain.
+      bawah buka. Panel tengah: volume dalam lembar. Panel bawah: RSI, garis putus-putus di
+      {{ formatNumber(rsiLevel) }} adalah level yang dipakai Swing. Sentuh atau arahkan kursor ke
+      grafik untuk melihat angka hari lain.
     </figcaption>
+    <p class="mt-3 max-w-prose">
+      <template v-if="!signalDates">
+        Penanda sinyal {{ strategyName }} belum bisa dihitung karena data IHSG belum ada.
+      </template>
+      <template v-else-if="signalDates.length">
+        <span
+          class="mr-1 inline-block size-2.5 rounded-full bg-accent align-middle"
+          aria-hidden="true"
+        ></span>
+        Titik di bawah candle menandai {{ signalDates.length }} hari yang memenuhi semua syarat
+        {{ strategyName }}, terakhir {{ formatDate(signalDates.at(-1)!) }}. Titik bukan ajakan
+        membeli, dan tidak menunjukkan untung atau ruginya.
+      </template>
+      <template v-else>
+        Tidak ada hari di riwayat ini yang memenuhi semua syarat {{ strategyName }}.
+      </template>
+    </p>
   </figure>
 </template>

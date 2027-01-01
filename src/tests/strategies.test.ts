@@ -2,16 +2,27 @@ import { describe, expect, it } from 'vitest'
 
 import type { IndicatorRow } from '@/core/indicators/indicators'
 import {
+  computeStrategyIndicators,
   evaluateCriteria,
   getBsjpWindow,
   getMinimumCandles,
   getSignal,
+  getSignalDates,
   getTradingPlan,
   type EvaluatedSignal,
 } from '@/core/strategies/strategies'
+import { backtestStock } from '@/core/backtest/backtestStock'
 import type { Candle, MarketData } from '@/schemas/market'
 import { defaultSettings, settingsSchema } from '@/schemas/settings'
-import { NO_CONDITIONS } from './backtestFixture'
+import type { StrategyName } from '@/schemas/strategy'
+import {
+  NO_CONDITIONS,
+  shortSettings,
+  SIGNAL_INDEX,
+  stockWithBpjsSignal,
+  stockWithSignal,
+  TRADING_DATES,
+} from './backtestFixture'
 
 const LENGTH = getMinimumCandles('swing', defaultSettings)
 const LAST = LENGTH - 1
@@ -416,5 +427,41 @@ describe('BSJP', () => {
       stop: null,
       target: null,
     })
+  })
+})
+
+describe('getSignalDates', () => {
+  const calm = Array.from({ length: 6 }, (): [number, number, number, number] => [
+    1040, 1045, 1035, 1040,
+  ])
+  const find = (strategy: StrategyName, { candles }: MarketData, settings = shortSettings) =>
+    getSignalDates(
+      strategy,
+      candles,
+      computeStrategyIndicators(strategy, candles, settings),
+      settings,
+      NO_CONDITIONS,
+    )
+
+  it('finds only the day that met every rule', () => {
+    expect(find('swing', stockWithSignal(calm))).toEqual([TRADING_DATES[SIGNAL_INDEX]])
+    expect(find('bpjs', stockWithBpjsSignal(calm))).toEqual([TRADING_DATES[SIGNAL_INDEX]])
+  })
+
+  it.each(['swing', 'bpjs', 'bsjp'] as const)('marks every %s day the backtest acts on', (name) => {
+    const data = name === 'swing' ? stockWithSignal(calm) : stockWithBpjsSignal(calm)
+    const period = { from: TRADING_DATES[0]!, to: TRADING_DATES.at(-1)! }
+    const { trades, skipped } = backtestStock(name, data, shortSettings, period, NO_CONDITIONS)
+    const used = [...trades, ...skipped].map(({ signalDate }) => signalDate)
+    expect(used.length).toBeGreaterThan(0)
+    expect(find(name, data)).toEqual(expect.arrayContaining(used))
+  })
+
+  it('finds nothing when the IHSG filter has no data', () => {
+    const settings = {
+      ...shortSettings,
+      general: { ...shortSettings.general, rejectBearishMarket: true },
+    }
+    expect(find('swing', stockWithSignal(calm), settings)).toEqual([])
   })
 })
