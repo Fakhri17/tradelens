@@ -81,7 +81,7 @@ async function restore() {
 
     <button
       type="button"
-      class="mt-4 h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+      class="mt-4 h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
       @click="download"
     >
       Unduh cadangan
@@ -93,7 +93,7 @@ async function restore() {
         id="backup-file"
         type="file"
         accept="application/json,.json"
-        class="mt-1 block min-h-11 max-w-full py-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded file:border file:border-accent file:bg-transparent file:px-4 file:font-semibold file:text-accent hover:file:bg-accent hover:file:text-white"
+        class="mt-1 block min-h-11 max-w-full py-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded file:border file:border-accent file:bg-transparent file:px-4 file:font-semibold file:text-accent hover:file:bg-accent hover:file:text-on-accent"
         @change="choose"
       />
     </div>
@@ -109,14 +109,14 @@ async function restore() {
       <div class="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
-          class="h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline"
+          class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
           @click="restore"
         >
           Ganti data sekarang
         </button>
         <button
           type="button"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
           @click="chosen = null"
         >
           Batal

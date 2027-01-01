@@ -1,32 +1,29 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
+import { z } from 'zod'
 
 import { useNow } from '@/composables/useNow'
+import { usePreference } from '@/composables/usePreference'
 import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { getSector, sectorList } from '@/config/stocks'
 import { strategyLabels } from '@/config/strategies'
 import { toJakartaDate } from '@/core/market/calendar'
 import { getLastSettledDate } from '@/core/market/dataStatus'
-import {
-  scoreLimits,
-  screenStock,
-  sortRows,
-  type ScreenerStatus,
-  type SortKey,
-} from '@/core/screener/screener'
+import { scoreLimits, sortRows, type ScreenerStatus, type SortKey } from '@/core/screener/screener'
 import { getBsjpWindow } from '@/core/strategies/strategies'
-import { useMarketStore } from '@/stores/market'
 import { useScreenerStore } from '@/stores/screener'
 import { useSettingsStore } from '@/stores/settings'
 import { formatDate, formatNumber, formatRupiahWords } from '@/utils/format'
 import BsjpSchedule from './BsjpSchedule.vue'
 import MarketSummary from './MarketSummary.vue'
+import ScanControls from './ScanControls.vue'
 import ScreenerItem from './ScreenerItem.vue'
 import StrategyPicker from './StrategyPicker.vue'
+import TermTips from './TermTips.vue'
 
-const { codes } = defineProps<{ codes: string[] }>()
+const { codes, page } = defineProps<{ codes: string[]; page: 'screener' | 'watchlist' }>()
 
 const sortOptions: Record<SortKey, string> = {
   score: 'Skor tertinggi',
@@ -37,16 +34,21 @@ const sortOptions: Record<SortKey, string> = {
 }
 
 const store = useScreenerStore()
-const { stocks, failures, progress } = storeToRefs(store)
-const { conditions } = storeToRefs(useMarketStore())
+const { failures } = storeToRefs(store)
 const { settings } = storeToRefs(useSettingsStore())
 const now = useNow()
 const strategy = useStrategyQuery()
 
 const search = ref('')
-const sector = ref('')
-const minScore = ref<number | ''>('')
-const sortKey = ref<SortKey>('score')
+const filters = usePreference(
+  `tradelens.${page}-filters`,
+  z.object({
+    sector: z.string(),
+    minScore: z.number().or(z.literal('')),
+    sortKey: z.enum(Object.keys(sortOptions) as SortKey[]),
+  }),
+  { sector: '', minScore: '', sortKey: 'score' },
+)
 
 const settledDate = computed(() => getLastSettledDate(now.value))
 const isClosed = computed(
@@ -57,37 +59,27 @@ const evaluatedAt = computed(() =>
     ? `data sementara ${formatDate(toJakartaDate(now.value))}`
     : `penutupan ${formatDate(settledDate.value)}`,
 )
-const isScanned = computed(() => codes.every((code) => stocks.value.has(code)))
-const rows = computed(() => {
-  if (!isScanned.value) return []
-  return codes.map((code) =>
-    screenStock(
-      strategy.value,
-      code,
-      stocks.value.get(code) ?? null,
-      settings.value,
-      conditions.value,
-      now.value,
-    ),
-  )
-})
+const isScanned = computed(() => store.hasScanned(codes))
+const rows = computed(() =>
+  isScanned.value ? store.getRows(strategy.value, codes, now.value) : [],
+)
 const evaluatedCount = computed(() => rows.value.filter(({ signal }) => signal).length)
 const metCount = computed(() => rows.value.filter(({ status }) => status === 'met').length)
 const failureByCode = computed(
   () => new Map(failures.value.map(({ code, message }) => [code, message])),
 )
-const failedCodes = computed(() => codes.filter((code) => failureByCode.value.has(code)))
 
 const sectors = computed(() => [...new Set(codes.map((code) => getSector(code) ?? ''))].sort())
 const visibleRows = computed(() => {
   const text = search.value.trim().toLowerCase()
+  const { sector, minScore, sortKey } = filters.value
   const matching = rows.value.filter(
     ({ code, data, score }) =>
       `${code} ${data?.name ?? ''}`.toLowerCase().includes(text) &&
-      (!sector.value || getSector(code) === sector.value) &&
-      (!minScore.value || (score ?? 0) >= minScore.value),
+      (!sector || getSector(code) === sector) &&
+      (!minScore || (score ?? 0) >= minScore),
   )
-  return sortRows(matching, sortKey.value)
+  return sortRows(matching, sortKey)
 })
 
 const groups = computed(() => {
@@ -131,50 +123,14 @@ const groups = computed(() => {
 
 function clearFilters() {
   search.value = ''
-  sector.value = ''
-  minScore.value = ''
+  filters.value = { ...filters.value, sector: '', minScore: '' }
 }
-
-store.scan(codes)
-onBeforeUnmount(store.cancel)
 </script>
 
 <template>
   <div>
     <StrategyPicker v-model="strategy" class="mb-4" />
-    <div class="min-h-19">
-      <div v-if="progress">
-        <label for="scan-progress">
-          Mengambil harga, {{ progress.done }} dari {{ progress.total }} saham selesai.
-        </label>
-        <div class="mt-2 flex flex-wrap items-center gap-4">
-          <progress
-            id="scan-progress"
-            :value="progress.done"
-            :max="progress.total"
-            class="h-3 w-64 max-w-full accent-accent"
-          ></progress>
-          <button
-            type="button"
-            class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
-            @click="store.cancel"
-          >
-            Batalkan
-          </button>
-        </div>
-      </div>
-      <button
-        v-else
-        type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
-        @click="store.scan(codes, { refresh: isScanned })"
-      >
-        {{ isScanned ? 'Muat ulang data' : `Periksa ${codes.length} saham` }}
-      </button>
-    </div>
-    <p role="status" class="sr-only">
-      {{ progress ? 'Mengambil harga saham.' : isScanned ? 'Pemeriksaan selesai.' : '' }}
-    </p>
+    <ScanControls :codes="codes" />
 
     <section v-if="isClosed" class="mt-4" aria-labelledby="closed-title">
       <h2 id="closed-title" class="text-5xl font-bold tracking-tight">Belum waktunya</h2>
@@ -182,11 +138,6 @@ onBeforeUnmount(store.cancel)
     </section>
 
     <template v-else-if="isScanned">
-      <p v-if="failedCodes.length && !progress" role="alert" class="mt-4 font-semibold text-down">
-        Data {{ failedCodes.length }} saham gagal diambil: {{ failedCodes.join(', ') }}. Yang data
-        sebelumnya masih berlaku tetap dihitung. Tekan Muat ulang data untuk mencoba lagi.
-      </p>
-
       <section class="mt-4" aria-labelledby="result-title">
         <h2 id="result-title" class="text-5xl font-bold tracking-tight">
           <template v-if="metCount">{{ metCount }} saham</template>
@@ -222,6 +173,7 @@ onBeforeUnmount(store.cancel)
         :date="settledDate"
         :is-filter-active="settings.general.rejectBearishMarket"
       />
+      <TermTips class="mt-2" :names="['ihsg', 'ema', 'rsi', 'atr', 'ara']" />
 
       <form
         class="mt-10 grid gap-4 border-y border-line py-4 sm:grid-cols-2 md:grid-cols-[1fr_1fr_8rem_1fr]"
@@ -243,7 +195,7 @@ onBeforeUnmount(store.cancel)
           <label for="screener-sector" class="block text-sm text-muted">Sektor</label>
           <select
             id="screener-sector"
-            v-model="sector"
+            v-model="filters.sector"
             class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
           >
             <option value="">Semua sektor</option>
@@ -256,7 +208,7 @@ onBeforeUnmount(store.cancel)
           <label for="screener-score" class="block text-sm text-muted">Skor minimal</label>
           <input
             id="screener-score"
-            v-model.number="minScore"
+            v-model.number="filters.minScore"
             type="number"
             min="0"
             max="100"
@@ -268,7 +220,7 @@ onBeforeUnmount(store.cancel)
           <label for="screener-sort" class="block text-sm text-muted">Urutkan</label>
           <select
             id="screener-sort"
-            v-model="sortKey"
+            v-model="filters.sortKey"
             class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
           >
             <option v-for="(label, key) in sortOptions" :key="key" :value="key">{{ label }}</option>
@@ -347,7 +299,5 @@ onBeforeUnmount(store.cancel)
         </p>
       </section>
     </template>
-
-    <p v-else-if="!progress" class="mt-6">Pemeriksaan dibatalkan, jadi belum ada hasil.</p>
   </div>
 </template>

@@ -45,3 +45,19 @@ export function getTradingTimes(date: string) {
     settledAt: at(schedule.postTrading.end) + CLOSE_GRACE_MINUTES * 60_000,
   }
 }
+
+export function getMarketSession(now: number): {
+  status: 'open' | 'break' | 'closed'
+  changesAt: number
+} {
+  const today = toJakartaDate(now)
+  const times = getTradingTimes(today)
+  if (!times || now >= times.afternoon.end) {
+    return { status: 'closed', changesAt: getTradingTimes(nextTradingDay(today))!.morning.start }
+  }
+  const { morning, afternoon } = times
+  if (now < morning.start) return { status: 'closed', changesAt: morning.start }
+  if (now < morning.end) return { status: 'open', changesAt: morning.end }
+  if (now < afternoon.start) return { status: 'break', changesAt: afternoon.start }
+  return { status: 'open', changesAt: afternoon.end }
+}

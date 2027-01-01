@@ -347,13 +347,13 @@ function reset() {
     <div class="flex flex-wrap items-center gap-3">
       <button
         type="submit"
-        class="h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline"
+        class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
       >
         Simpan pengaturan
       </button>
       <button
         type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
         @click="reset"
       >
         Kembalikan ke nilai awal

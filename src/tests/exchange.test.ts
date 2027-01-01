@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { autoRejectionRules, holidayCalendars, tickSizes } from '@/config/exchange'
 import { getSector, lq45, sectorList } from '@/config/stocks'
 import {
+  getMarketSession,
   isTradingDay,
   nextTradingDay,
   previousTradingDay,
@@ -48,6 +49,21 @@ describe('trading calendar', () => {
   it('changes date at midnight in Jakarta', () => {
     expect(toJakartaDate(Date.parse('2026-12-30T16:59:59Z'))).toBe('2026-12-30')
     expect(toJakartaDate(Date.parse('2026-12-30T17:00:00Z'))).toBe('2026-12-31')
+  })
+})
+
+describe('getMarketSession', () => {
+  it.each([
+    ['before the opening', '2027-01-04T08:59', 'closed', '2027-01-04T09:00'],
+    ['at the opening', '2027-01-04T09:00', 'open', '2027-01-04T12:00'],
+    ['during the lunch break', '2027-01-04T12:00', 'break', '2027-01-04T13:30'],
+    ['during the longer Friday break', '2027-01-08T13:45', 'break', '2027-01-08T14:00'],
+    ['in the afternoon', '2027-01-04T15:55', 'open', '2027-01-04T16:02'],
+    ['after the close, before a holiday', '2027-01-04T16:02', 'closed', '2027-01-06T09:00'],
+    ['on a holiday before a weekend', '2027-01-01T10:00', 'closed', '2027-01-04T09:00'],
+  ])('knows the state %s', (_, now, status, changesAt) => {
+    const at = (time: string) => Date.parse(`${time}:00+07:00`)
+    expect(getMarketSession(at(now))).toEqual({ status, changesAt: at(changesAt) })
   })
 })
 

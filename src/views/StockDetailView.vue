@@ -3,12 +3,13 @@ import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import PriceChart from '@/components/PriceChart.vue'
+import PriceStatus from '@/components/PriceStatus.vue'
 import StrategySignal from '@/components/StrategySignal.vue'
 import WatchlistButton from '@/components/WatchlistButton.vue'
 import { useNow } from '@/composables/useNow'
 import { useStrategyQuery } from '@/composables/useStrategyQuery'
-import { holidayCalendars, tradingHours } from '@/config/exchange'
-import { getDataStatus } from '@/core/market/dataStatus'
+import { theme } from '@/composables/useTheme'
+import { isCalendarVerified } from '@/config/exchange'
 import {
   computeStrategyIndicators,
   getIndicatorPeriods,
@@ -16,14 +17,7 @@ import {
 } from '@/core/strategies/strategies'
 import { useMarketStore } from '@/stores/market'
 import { useSettingsStore } from '@/stores/settings'
-import {
-  formatDate,
-  formatDateTime,
-  formatNumber,
-  formatRupiah,
-  formatSignedNumber,
-  formatSignedPercent,
-} from '@/utils/format'
+import { formatDate, formatDateTime, formatNumber, formatRupiah } from '@/utils/format'
 
 const { code } = defineProps<{ code: string }>()
 
@@ -32,36 +26,9 @@ const { data, error, isLoading, index, indexError, conditions } = storeToRefs(ma
 const { settings } = storeToRefs(useSettingsStore())
 
 const lastCandle = computed(() => data.value?.candles.at(-1))
-const change = computed(() => {
-  const previous = data.value?.candles.at(-2)
-  if (!lastCandle.value || !previous) return null
-  const amount = lastCandle.value.close - previous.close
-  return { amount, ratio: amount / previous.close }
-})
-const changeColor = computed(() => {
-  if (!change.value?.amount) return 'text-muted'
-  return change.value.amount > 0 ? 'text-up' : 'text-down'
-})
 const recentCandles = computed(() => data.value?.candles.slice(-20).reverse() ?? [])
 
 const now = useNow()
-
-const status = computed(() => {
-  if (!data.value || !lastCandle.value) return null
-  const date = formatDate(lastCandle.value.date)
-  return {
-    closing: { label: 'Data penutupan', detail: date },
-    provisional: { label: 'Data sementara', detail: `${date}, harga masih bisa berubah` },
-    delayed: {
-      label: 'Data tertunda',
-      detail: `harga terakhir dari ${formatDateTime(data.value.marketTime)}`,
-    },
-    stale: {
-      label: 'Data basi',
-      detail: `terakhir ${date}, belum memuat penutupan hari bursa terbaru`,
-    },
-  }[getDataStatus(data.value, now.value, settings.value.general.maxDelayMinutes)]
-})
 
 const strategy = useStrategyQuery()
 const periods = computed(() => getIndicatorPeriods(strategy.value, settings.value))
@@ -81,7 +48,6 @@ const signal = computed(() => {
     now.value,
   )
 })
-const isCalendarVerified = [tradingHours, ...holidayCalendars].every(({ verified }) => verified)
 
 watch(
   () => code,
@@ -98,22 +64,19 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
         <h1 class="text-2xl font-bold">{{ data.code }}</h1>
         <p class="text-muted">{{ data.name }}</p>
         <p class="mt-4 text-5xl font-bold tracking-tight">{{ formatRupiah(lastCandle.close) }}</p>
-        <p v-if="change" class="mt-2">
-          <span class="font-semibold" :class="changeColor">
-            {{ formatSignedNumber(change.amount) }} ({{ formatSignedPercent(change.ratio) }})
-          </span>
-          dari penutupan sebelumnya
-        </p>
-        <p v-if="status" class="mt-1 text-muted">
-          <strong class="text-ink">{{ status.label }}</strong> {{ status.detail }}
-        </p>
+        <PriceStatus
+          class="mt-2"
+          :data="data"
+          :now="now"
+          :max-delay-minutes="settings.general.maxDelayMinutes"
+        />
       </div>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
         <WatchlistButton :code="data.code" />
         <button
           type="button"
           :disabled="isLoading"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
+          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
           @click="market.load(code, { refresh: true })"
         >
           {{ isLoading ? 'Memuat ulang' : 'Muat ulang data' }}
@@ -139,6 +102,7 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
     <section class="mt-10" aria-labelledby="chart-title">
       <h2 id="chart-title" class="mb-3 text-lg font-bold">Harga harian</h2>
       <PriceChart
+        :key="theme"
         :candles="data.candles"
         :indicators="indicators"
         :ema-fast-period="periods.emaFast"
@@ -239,7 +203,7 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
     <p class="mt-2 max-w-prose">{{ error }}</p>
     <button
       type="button"
-      class="mt-5 h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline"
+      class="mt-5 h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
       @click="market.load(code)"
     >
       Coba lagi

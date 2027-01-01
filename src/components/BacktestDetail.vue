@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import EquityChart from '@/components/EquityChart.vue'
 import MonthlyResults from '@/components/MonthlyResults.vue'
+import ShowMore from '@/components/ShowMore.vue'
+import { theme } from '@/composables/useTheme'
 import { SHARES_PER_LOT } from '@/config/exchange'
 import { strategyLabels } from '@/config/strategies'
 import type { PeriodResult } from '@/core/backtest/runBacktest'
@@ -32,6 +34,9 @@ const returnGroups = computed(() => groupByReturn(result.trades))
 const largestGroup = computed(() => Math.max(...returnGroups.value.map(({ count }) => count)))
 const history = computed(() => [...result.trades, ...result.openTrades].reverse())
 
+const shownTrades = ref(50)
+const shownSkips = ref(50)
+
 const colorOf = (profit: number) => (profit > 0 ? 'text-up' : profit < 0 ? 'text-down' : '')
 
 function formatRange(from: number | null, to: number | null) {
@@ -46,6 +51,7 @@ function formatRange(from: number | null, to: number | null) {
     <template v-if="result.trades.length">
       <h3 class="mb-3 font-bold">Kurva modal</h3>
       <EquityChart
+        :key="theme"
         :name="strategyLabels[strategy].name"
         :equity="result.equity"
         :buy-and-hold="result.buyAndHold.equity"
@@ -113,7 +119,7 @@ function formatRange(from: number | null, to: number | null) {
           </thead>
           <tbody>
             <tr
-              v-for="trade in history"
+              v-for="trade in history.slice(0, shownTrades)"
               :key="`${trade.code}-${trade.entryDate}`"
               class="border-b border-line"
             >
@@ -136,6 +142,7 @@ function formatRange(from: number | null, to: number | null) {
           </tbody>
         </table>
       </div>
+      <ShowMore v-model="shownTrades" :total="history.length" />
     </details>
 
     <p v-if="result.openTrades.length" class="mt-4">
@@ -147,10 +154,14 @@ function formatRange(from: number | null, to: number | null) {
         Lihat {{ result.skipped.length }} sinyal yang tidak dibeli
       </summary>
       <ul class="list-disc pb-4 pl-5">
-        <li v-for="signal in result.skipped" :key="`${signal.code}-${signal.signalDate}`">
+        <li
+          v-for="signal in result.skipped.slice(0, shownSkips)"
+          :key="`${signal.code}-${signal.signalDate}`"
+        >
           {{ signal.code }}, {{ formatDate(signal.signalDate) }}: {{ skipLabels[signal.reason] }}.
         </li>
       </ul>
+      <ShowMore v-model="shownSkips" :total="result.skipped.length" />
     </details>
   </div>
 </template>

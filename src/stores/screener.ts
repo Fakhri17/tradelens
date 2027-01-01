@@ -6,8 +6,11 @@ import {
   readCachedMarketData,
   type LoadFailure,
 } from '@/repositories/marketRepository'
+import { screenStock } from '@/core/screener/screener'
 import type { MarketData } from '@/schemas/market'
+import type { StrategyName } from '@/schemas/strategy'
 import { useMarketStore } from './market'
+import { useSettingsStore } from './settings'
 
 export const useScreenerStore = defineStore('screener', () => {
   const stocks = shallowRef(new Map<string, MarketData | null>())
@@ -40,10 +43,20 @@ export const useScreenerStore = defineStore('screener', () => {
     progress.value = null
   }
 
+  const hasScanned = (codes: string[]) => codes.every((code) => stocks.value.has(code))
+
+  function getRows(strategy: StrategyName, codes: string[], now: number) {
+    const { settings } = useSettingsStore()
+    const { conditions } = useMarketStore()
+    return codes.map((code) =>
+      screenStock(strategy, code, stocks.value.get(code) ?? null, settings, conditions, now),
+    )
+  }
+
   function cancel() {
     latestRequest++
     progress.value = null
   }
 
-  return { stocks, failures, progress, scan, cancel }
+  return { stocks, failures, progress, scan, hasScanned, getRows, cancel }
 })

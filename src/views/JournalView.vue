@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router'
 import JournalForm from '@/components/JournalForm.vue'
 import JournalItem from '@/components/JournalItem.vue'
 import JournalStats from '@/components/JournalStats.vue'
+import ShowMore from '@/components/ShowMore.vue'
 import { strategyLabels } from '@/config/strategies'
 import { toCsv } from '@/core/journal/journal'
 import { toJakartaDate } from '@/core/market/calendar'
@@ -24,6 +25,7 @@ const message = ref('')
 const search = ref('')
 const strategy = ref<StrategyName | ''>('')
 const status = ref<'open' | 'closed' | ''>('')
+const shownCount = ref(50)
 
 const shownEntries = computed(() => {
   const text = search.value.trim().toUpperCase()
@@ -97,7 +99,7 @@ store.load()
   <button
     v-else
     type="button"
-    class="mt-6 h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline"
+    class="mt-6 h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
     @click="startEditing('new')"
   >
     Catat trade
@@ -119,7 +121,7 @@ store.load()
         <button
           v-if="shownEntries.length"
           type="button"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
           @click="downloadCsv"
         >
           Unduh {{ shownEntries.length }} catatan sebagai CSV
@@ -170,7 +172,7 @@ store.load()
 
       <ul v-if="shownEntries.length">
         <JournalItem
-          v-for="entry in shownEntries"
+          v-for="entry in shownEntries.slice(0, shownCount)"
           :key="entry.id"
           :entry="entry"
           @edit="startEditing(entry)"
@@ -187,6 +189,7 @@ store.load()
           Hapus filter
         </button>
       </div>
+      <ShowMore v-model="shownCount" :total="shownEntries.length" />
     </section>
   </template>
 </template>

@@ -20,8 +20,9 @@ const { emaFast, emaSlow, change } = conditionPeriods
     <h2 id="market-title" class="text-lg font-bold">
       IHSG: {{ formatCondition(current?.condition ?? 'unknown') }}
     </h2>
+    <slot></slot>
     <p v-if="current" class="mt-1">
-      Tutup di {{ formatNumber(current.close) }}. EMA {{ emaFast }} di
+      Tutup di {{ formatNumber(current.close) }} pada {{ formatDate(date) }}. EMA {{ emaFast }} di
       {{ formatNumber(current.emaFast) }}, EMA {{ emaSlow }} di {{ formatNumber(current.emaSlow) }},
       perubahan {{ change }} hari bursa {{ formatSignedPercent(current.change) }}.
     </p>

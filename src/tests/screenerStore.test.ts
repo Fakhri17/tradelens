@@ -75,6 +75,19 @@ describe('scan', () => {
     expect(useMarketStore().indexError).toContain('koneksi')
   })
 
+  it('rates only what was scanned', async () => {
+    const store = useScreenerStore()
+    await store.scan(['AAAA'])
+    expect(store.hasScanned(['AAAA'])).toBe(true)
+    expect(store.hasScanned(['AAAA', 'BBBB'])).toBe(false)
+    expect(
+      store.getRows('swing', ['AAAA', 'BBBB'], Date.now()).map(({ code, data }) => [code, !!data]),
+    ).toEqual([
+      ['AAAA', true],
+      ['BBBB', false],
+    ])
+  })
+
   it('keeps nothing from a cancelled scan', async () => {
     const store = useScreenerStore()
     const pending = store.scan(CODES)

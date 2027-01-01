@@ -186,7 +186,7 @@ onBeforeUnmount(store.cancel)
     <button
       type="submit"
       :disabled="progress !== null"
-      class="h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
+      class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
     >
       Jalankan backtest
     </button>
@@ -209,7 +209,7 @@ onBeforeUnmount(store.cancel)
       ></progress>
       <button
         type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
         @click="store.cancel"
       >
         Batalkan
@@ -294,7 +294,7 @@ onBeforeUnmount(store.cancel)
             </p>
             <button
               type="button"
-              class="mt-3 min-h-11 rounded border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+              class="mt-3 min-h-11 rounded border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
               @click="testOutOfSample"
             >
               Kunci pengaturan dan uji data akhir

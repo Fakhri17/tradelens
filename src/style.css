@@ -8,9 +8,10 @@
   --color-line: #d5dcd6;
   --color-accent: #14532d;
   --color-accent-strong: #0c3a1f;
+  --color-on-accent: #ffffff;
   --color-up: #1f7a4d;
   --color-down: #c2413b;
-  --color-volume: #8d9a92;
+  --color-volume: #84918a;
   --color-ema-fast: #257de0;
   --color-ema-slow: #15211b;
   --color-strategy: #257de0;
@@ -18,6 +19,25 @@
 }
 
 @layer base {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-paper: #0f1613;
+    --color-surface: #17201b;
+    --color-ink: #e4ebe6;
+    --color-muted: #a2afa7;
+    --color-line: #33403a;
+    --color-accent: #86d3a5;
+    --color-accent-strong: #b0e6c6;
+    --color-on-accent: #0c2216;
+    --color-up: #5fc78f;
+    --color-down: #f2897f;
+    --color-volume: #6f7f76;
+    --color-ema-fast: #3d8bea;
+    --color-ema-slow: #e4ebe6;
+    --color-strategy: #3d8bea;
+    --color-buy-hold: #a2afa7;
+  }
+
   body {
     background: var(--color-paper);
     color: var(--color-ink);

@@ -224,13 +224,13 @@ onMounted(() => heading.value?.focus())
       <button
         type="submit"
         :disabled="isSaving"
-        class="h-11 rounded bg-accent px-4 font-semibold text-white hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
+        class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
       >
         Simpan catatan
       </button>
       <button
         type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-white active:bg-accent-strong"
+        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
         @click="emit('cancel')"
       >
         Batal

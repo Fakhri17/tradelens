@@ -16,6 +16,7 @@ import {
 import BsjpSchedule from './BsjpSchedule.vue'
 import StrategyCriteria from './StrategyCriteria.vue'
 import StrategyPicker from './StrategyPicker.vue'
+import TermTips from './TermTips.vue'
 import TradingPlan from './TradingPlan.vue'
 
 const { code, signal, settings, candleCount, now } = defineProps<{
@@ -113,6 +114,7 @@ const otherIndicators = computed(() => {
           </div>
         </dl>
       </div>
+      <TermTips class="mt-2" :names="['ema', 'rsi', 'atr', 'ara', 'ihsg']" />
     </template>
 
     <p class="mt-3 text-sm text-muted">

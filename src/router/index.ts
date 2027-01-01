@@ -4,10 +4,18 @@ import { stockCodeSchema } from '@/schemas/market'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  scrollBehavior: (to, _, savedPosition) =>
-    savedPosition ?? (to.hash ? { el: to.hash } : undefined),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash }
+    return to.path === from.path ? false : { top: 0 }
+  },
   routes: [
-    { path: '/', redirect: '/saham/BBCA' },
+    {
+      path: '/',
+      name: 'dashboard',
+      component: () => import('@/views/DashboardView.vue'),
+      meta: { title: 'Dashboard' },
+    },
     {
       path: '/saham/:kode([A-Za-z]{4})',
       name: 'stock',

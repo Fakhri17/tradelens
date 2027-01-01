@@ -19,7 +19,7 @@ watch(codes, (value) => (shownCodes.value ??= value), { immediate: true })
     Saham yang Anda simpan sendiri, diperiksa dengan aturan yang sama seperti Screener. Daftarnya
     disimpan di browser ini saja.
   </p>
-  <StockScreener v-if="shownCodes?.length" class="mt-6" :codes="shownCodes" />
+  <StockScreener v-if="shownCodes?.length" class="mt-6" :codes="shownCodes" page="watchlist" />
   <p v-else-if="shownCodes" class="mt-6 max-w-prose">
     Watchlist masih kosong. Tambahkan saham dari
     <RouterLink

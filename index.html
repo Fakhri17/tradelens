@@ -1,10 +1,22 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
   <head>
-    <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TradeLens</title>
+    <script>
+      // Runs before the first paint, so a dark page does not flash white. Same rule as useTheme.ts.
+      {
+        let choice
+        try {
+          choice = JSON.parse(localStorage.getItem('tradelens.theme'))
+        } catch {}
+        const isSystemDark = matchMedia('(prefers-color-scheme: dark)').matches
+        const isDark = choice === 'dark' || (choice !== 'light' && isSystemDark)
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

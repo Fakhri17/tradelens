@@ -150,6 +150,10 @@ export const holidayCalendars: (RuleSource & { dates: string[] })[] = [
   },
 ]
 
+export const isCalendarVerified = [tradingHours, ...holidayCalendars].every(
+  ({ verified }) => verified,
+)
+
 export const tickSizes: RuleSource & { bands: { belowPrice: number; tick: number }[] } = {
   source: 'Peraturan II-A butir VI.5, tidak berubah di Kep-00136/BEI/09-2026',
   effectiveFrom: null,
