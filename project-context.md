@@ -79,7 +79,8 @@ Yahoo tidak resmi dan bisa delay. Provider harus mudah diganti.
 - Daftar semua saham: `GET /api/daftar-saham` → `https://query1.finance.yahoo.com/v7/finance/spark` (20 kode per permintaan, hanya harga penutupan setahun).
 - Universe sinyal dan backtest: LQ45 di satu config dengan tanggal berlaku. Waspadai survivorship bias di backtest.
 - Scan maksimal 5 saham bersamaan, ada progress; yang gagal tidak menghentikan lainnya.
-- Di luar scope: Stockbit MCP dan provider tambahan.
+- Ringkasan broker: `GET /api/broker?kode=BBCA&periode=bulan` → IndexAlpha, API key hanya di server (`INDEXALPHA_API_KEY`), diambil hanya saat pengguna meminta karena jatahnya terbatas.
+- Di luar scope: Stockbit MCP dan provider tambahan lainnya.
 
 ## 6. Aturan BEI
 
@@ -134,6 +135,12 @@ Sinyal menjelang tutup: close sementara > EMA20; range position ≥ 0,75; volume
 - Label **DATA SEMENTARA**, tampilkan jam data dan risiko overnight gap.
 - Sinyal hanya jika delay data ≤ 15 menit (configurable) dan data tersedia.
 - Backtest hanya **proxy**: entry di close, exit di open berikutnya. Jelaskan execution bias-nya; ini bukan backtest intraday yang valid.
+
+### Bandarmologi
+
+- **Jejak volume** (semua saham): perkiraan dari posisi harga tutup dan volume. Wajib dilabeli perkiraan, tidak boleh disebut data broker.
+- **Ringkasan broker**: hanya dari data asli IndexAlpha. Kalau tidak ada, tampilkan belum diambil, jangan diisi perkiraan.
+- **Kesimpulan** (boleh dipertimbangkan, tunggu, lewati): aturan transparan yang menampilkan alasan mendukung dan alasan waspada. Belum diuji, jadi tidak boleh ditampilkan sebagai peluang untung.
 
 ## 9. Screener
 
@@ -194,7 +201,7 @@ Simbol, strategi, waktu dan harga entry/exit, lot, fee aktual, stop/target renca
 
 ## 13. Halaman
 
-Daftar saham (halaman awal: IHSG, status pasar, sinyal, lalu semua saham BEI dengan filter sekali klik; sinyal dan volume rata-rata hanya untuk LQ45 dan favorit), Sinyal beli (screener), Detail Saham (candlestick, volume, EMA, RSI, ATR, trading plan, marker sinyal), Uji strategi (backtest), Hitung lot, Jurnal, Favorit (watchlist), Pengaturan.
+Daftar saham (halaman awal: IHSG, status pasar, sinyal, lalu semua saham BEI dengan filter sekali klik; sinyal dan volume rata-rata hanya untuk LQ45 dan favorit), Sinyal beli (screener), Detail Saham (candlestick, volume, EMA, RSI, ATR, trading plan, marker sinyal), Uji strategi (backtest), Hitung lot, Jurnal, Favorit (watchlist: tabel kesimpulan, catatan, dan panel bandarmologi), Pengaturan. Panel bandarmologi juga ada di Detail Saham.
 
 Bahasa tampilan: santai dan mudah dipahami, memakai "kamu". Istilah teknis cukup disebut di keterangan, misalnya "turun terdalam (drawdown)".
 
@@ -208,7 +215,7 @@ Validasi Zod, reset default, snapshot config. Perubahan setting tidak mengubah h
 
 ## 15. UI dan Performa
 
-Mobile-first, minimalis, light/dark/system, sidebar desktop dan navigasi mobile, format Rupiah, tooltip istilah. State loading, empty, error, retry, basi. Status tidak hanya dibedakan warna. Hindari visual mirip judi.
+Mobile-first, minimalis, gelap sebagai bawaan dengan pilihan light/dark/system, sidebar desktop dan navigasi mobile, format Rupiah, tooltip istilah. State loading, empty, error, retry, basi. Status tidak hanya dibedakan warna. Hindari visual mirip judi.
 
 Lazy route, batch 5, cache Dexie, pagination, hindari hitung ulang dan deep reactivity pada data besar, bersihkan chart dan listener, progress dan cancel bila memungkinkan.
 
@@ -231,6 +238,7 @@ Netlify: `netlify.toml`, route `/api/saham`, SPA redirect yang tidak menimpa API
 - [x] **6** BSJP: sinyal sementara, filter ARA, backtest proxy
 - [x] **7** Lot calculator, jurnal, backup/export
 - [x] **8** Dashboard, responsif, theme, aksesibilitas, performa
+- [x] **8b** Bandarmologi: jejak volume, ringkasan broker, kesimpulan, tema baru
 - [ ] **9** Final test, build, deploy, dokumentasi
 
 **Ditunda (di luar MVP):** Supabase/Auth, portfolio backtest, walk-forward, sensitivity analysis, paper trading, Web Worker.

@@ -128,7 +128,8 @@ const reload = () => window.location.reload()
         id="main"
         ref="main"
         tabindex="-1"
-        class="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-8 outline-none lg:px-8 lg:pt-8"
+        class="mx-auto w-full flex-1 px-4 pt-3 pb-8 outline-none lg:px-8 lg:pt-8"
+        :class="$route.meta.isWide ? 'max-w-[110rem]' : 'max-w-6xl'"
       >
         <p v-if="watchlistError" role="alert" class="mb-6 font-semibold text-down">
           {{ watchlistError }}

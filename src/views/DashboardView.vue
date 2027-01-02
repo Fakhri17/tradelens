@@ -128,7 +128,7 @@ const heroLink = 'font-semibold underline underline-offset-4 active:no-underline
   <h1 class="mt-5 mb-2 text-2xl sm:mt-7 sm:mb-3 font-extrabold tracking-tight sm:text-3xl">
     Mau cari saham yang gimana?
   </h1>
-  <StockList v-if="allCodes" :scanned-codes="allCodes" page="home" />
+  <StockList v-if="allCodes" :scanned-codes="allCodes" />
 
   <div class="mt-6 max-w-prose text-sm text-muted">
     <p>

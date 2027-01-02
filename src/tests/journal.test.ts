@@ -151,7 +151,7 @@ describe('backup', () => {
 
   async function fill() {
     await saveSettings(custom)
-    await addToWatchlist('BBCA')
+    await addToWatchlist('BBCA', 'Tunggu turun')
     await useJournalStore().save(sold(1100))
   }
 
@@ -168,6 +168,14 @@ describe('backup', () => {
 
     expect((await createBackup()).backup).toEqual({ ...backup, exportedAt: expect.any(String) })
     expect(backup).toMatchObject({ settings: custom, watchlist: ['BBCA'], journal: [sold(1100)] })
+    expect(backup.notes).toEqual({ BBCA: 'Tunggu turun' })
+  })
+
+  it('accepts a backup from before notes existed', async () => {
+    await fill()
+    const { notes, ...older } = (await createBackup()).backup
+    expect(notes).not.toEqual({})
+    expect(backupSchema.parse(older).notes).toEqual({})
   })
 
   it('leaves the current data alone when restoring fails halfway', async () => {

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { phaseLabels } from '@/config/flow'
 import { strategyLabels } from '@/config/strategies'
 import { listLimits, type StockRow, type Trend } from '@/core/screener/stockList'
 import {
@@ -34,7 +35,7 @@ const reading = computed(() => {
   if (!summary) return isLoading ? 'Mengambil harga' : (failure ?? 'Harganya belum ada.')
   if (summary.isStale) return `Harga lama, terakhir ${formatDate(summary.date)}`
 
-  const { trend, relativeVolume, rsi } = summary
+  const { trend, relativeVolume, rsi, phase } = summary
   const parts = [trend && trendLabels[trend]]
   if (relativeVolume !== null) {
     if (relativeVolume >= listLimits.busyVolume) {
@@ -43,6 +44,9 @@ const reading = computed(() => {
   }
   if (rsi !== null && rsi <= listLimits.oversoldRsi) parts.push('sudah turun banyak')
   if (rsi !== null && rsi >= listLimits.overboughtRsi) parts.push('sudah naik banyak')
+  if (phase === 'quietBuying' || phase === 'quietSelling') {
+    parts.push(phaseLabels[phase].name.toLowerCase())
+  }
   return parts.filter(Boolean).join(', ')
 })
 

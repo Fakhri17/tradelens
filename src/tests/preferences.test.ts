@@ -68,7 +68,12 @@ describe('theme', () => {
     return { root, themeChoice, setSystemDark: (matches: boolean) => notify({ matches }) }
   }
 
-  it('follows the device until a theme is chosen', async () => {
+  it('starts dark, also on a light device', async () => {
+    expect((await start(false)).root.dataset.theme).toBe('dark')
+  })
+
+  it('follows the device when asked to, until another theme is chosen', async () => {
+    saved.set('tradelens.theme', '"system"')
     const { root, themeChoice, setSystemDark } = await start(true)
     expect(root.dataset.theme).toBe('dark')
     setSystemDark(false)

@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
@@ -9,6 +9,7 @@ function sahamApi(): Plugin {
   return {
     name: 'saham-api',
     configureServer(server) {
+      Object.assign(process.env, loadEnv(server.config.mode, process.cwd(), 'INDEXALPHA_'))
       server.middlewares.use('/api', async (req, res, next) => {
         try {
           const { default: handler } = await server.ssrLoadModule('/netlify/functions/saham.ts')

@@ -8,6 +8,8 @@ export const stockCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z]{4}$/, 'Isi 4 huruf, contohnya BBRI.')
 
+export const noteSchema = z.string().trim().max(80, 'Paling panjang 80 huruf.')
+
 export const marketCodeSchema = z.literal(INDEX_CODE).or(stockCodeSchema)
 
 const priceSchema = z.number().positive()

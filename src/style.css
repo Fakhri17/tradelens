@@ -10,25 +10,26 @@
 @theme static {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #f3f6f1;
+  --color-paper: #f2f4f7;
   --color-surface: #ffffff;
-  --color-soft: #e1eee4;
-  --color-ink: #15211b;
-  --color-muted: #536058;
-  --color-line: #d5dcd6;
-  --color-accent: #14532d;
-  --color-accent-strong: #0c3a1f;
+  --color-soft: #e6ebf1;
+  --color-ink: #131c26;
+  --color-muted: #51606f;
+  --color-line: #d3dae2;
+  --color-accent: #875800;
+  --color-accent-strong: #623f00;
   --color-on-accent: #ffffff;
-  --color-hero: #14532d;
+  --color-hero: #14212f;
   --color-on-hero: #ffffff;
-  --color-on-hero-muted: #b9d8c5;
-  --color-up: #1f7a4d;
-  --color-down: #c2413b;
-  --color-volume: #84918a;
-  --color-ema-fast: #257de0;
-  --color-ema-slow: #15211b;
-  --color-strategy: #257de0;
-  --color-buy-hold: #536058;
+  --color-on-hero-muted: #b3c2d1;
+  --color-up: #14734b;
+  --color-down: #bd3538;
+  --color-volume: #7f8c99;
+  --color-ema-fast: #2a78d6;
+  --color-ema-slow: #c2540f;
+  --color-average: #6b52c8;
+  --color-strategy: #2a78d6;
+  --color-buy-hold: #51606f;
 }
 
 @utility btn {
@@ -66,25 +67,26 @@
 @layer base {
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-paper: #0f1613;
-    --color-surface: #17201b;
-    --color-soft: #21382b;
-    --color-ink: #e4ebe6;
-    --color-muted: #a2afa7;
-    --color-line: #33403a;
-    --color-accent: #86d3a5;
-    --color-accent-strong: #b0e6c6;
-    --color-on-accent: #0c2216;
-    --color-hero: #173a28;
-    --color-on-hero: #eaf3ed;
-    --color-on-hero-muted: #a9c6b4;
-    --color-up: #5fc78f;
-    --color-down: #f2897f;
-    --color-volume: #6f7f76;
-    --color-ema-fast: #3d8bea;
-    --color-ema-slow: #e4ebe6;
-    --color-strategy: #3d8bea;
-    --color-buy-hold: #a2afa7;
+    --color-paper: #0b1118;
+    --color-surface: #131b24;
+    --color-soft: #1e2a37;
+    --color-ink: #e6edf3;
+    --color-muted: #9aa8b6;
+    --color-line: #263341;
+    --color-accent: #f0b437;
+    --color-accent-strong: #f8cf74;
+    --color-on-accent: #1c1302;
+    --color-hero: #172433;
+    --color-on-hero: #eef4f9;
+    --color-on-hero-muted: #a9b8c7;
+    --color-up: #35c48d;
+    --color-down: #f4787b;
+    --color-volume: #6c7d8e;
+    --color-ema-fast: #3987e5;
+    --color-ema-slow: #d95926;
+    --color-average: #9085e9;
+    --color-strategy: #3987e5;
+    --color-buy-hold: #9aa8b6;
   }
 
   html {

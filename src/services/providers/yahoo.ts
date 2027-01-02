@@ -19,7 +19,14 @@ const QUOTES_PER_REQUEST = 20
 const SIMULTANEOUS_REQUESTS = 6
 
 type MarketDataErrorCode =
-  'NOT_FOUND' | 'NOT_TRADED' | 'RATE_LIMITED' | 'TIMEOUT' | 'UPSTREAM_ERROR'
+  | 'NOT_FOUND'
+  | 'NOT_TRADED'
+  | 'RATE_LIMITED'
+  | 'TIMEOUT'
+  | 'UPSTREAM_ERROR'
+  | 'NOT_CONFIGURED'
+  | 'KEY_REJECTED'
+  | 'QUOTA_USED'
 
 export class MarketDataError extends Error {
   readonly code: MarketDataErrorCode

@@ -64,7 +64,7 @@ const otherIndicators = computed(() => {
 
 <template>
   <section class="panel" aria-labelledby="signal-title">
-    <h2 id="signal-title" class="mb-3 text-xl font-bold">Sudah waktunya beli {{ code }}?</h2>
+    <h2 id="signal-title" class="mb-3 text-xl font-bold">Syarat strategi buat {{ code }}</h2>
     <StrategyPicker v-model="strategy" />
 
     <p v-if="signal.status === 'stale'" class="mt-4">

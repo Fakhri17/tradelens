@@ -5,6 +5,7 @@ import type { Backup } from '@/schemas/backup'
 import { backtestRecordSchema } from '@/schemas/backtest'
 import { journalEntrySchema } from '@/schemas/journal'
 import { stockCodeSchema } from '@/schemas/market'
+import { readNotes } from './watchlistRepository'
 import { settingsSchema } from '@/schemas/settings'
 
 const { settings, watchlist, journal, backtests } = database
@@ -31,6 +32,7 @@ export async function createBackup(): Promise<{ backup: Backup; damagedCount: nu
       exportedAt: new Date().toISOString(),
       settings: storedSettings[0] ?? settingsSchema.parse({}),
       watchlist: keepValid(stockCodeSchema, codes),
+      notes: Object.fromEntries(await readNotes()),
       journal: keepValid(journalEntrySchema, await journal.toArray()),
       backtests: keepValid(backtestRecordSchema, await backtests.toArray()),
     }
@@ -43,7 +45,7 @@ export async function restoreBackup(backup: Backup): Promise<void> {
   await database.transaction('rw', tables, async () => {
     await Promise.all(tables.map((table) => table.clear()))
     await settings.put({ ...backup.settings, id: 'current' })
-    await watchlist.bulkPut(backup.watchlist.map((code) => ({ code })))
+    await watchlist.bulkPut(backup.watchlist.map((code) => ({ code, note: backup.notes[code] })))
     await journal.bulkAdd(backup.journal)
     await backtests.bulkAdd(backup.backtests)
   })

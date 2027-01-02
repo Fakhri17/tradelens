@@ -1,8 +1,9 @@
 import { SHARES_PER_LOT } from '../../config/exchange'
 import type { MarketData, Quote } from '../../schemas/market'
 import type { StrategyName } from '../../schemas/strategy'
+import { summarizeFlow, type FlowPhase } from '../flow/moneyFlow'
 import { computeIndicators, ema, rsi, type IndicatorPeriods } from '../indicators/indicators'
-import { isDateStale } from '../market/dataStatus'
+import { getClosedCandles, isDateStale } from '../market/dataStatus'
 
 const MONTH_TRADING_DAYS = 20
 
@@ -22,6 +23,7 @@ export interface StockSummary {
   trend: Trend | null
   monthCloses: number[]
   monthChange: number | null
+  phase: FlowPhase | null
   isStale: boolean
 }
 
@@ -39,6 +41,7 @@ export const quickFilters = [
   'down',
   'busy',
   'uptrend',
+  'accumulated',
   'oversold',
   'signal',
   'lq45',
@@ -86,20 +89,26 @@ export function summarizeQuote(
       isWarmedUp && emaFast !== null && emaSlow !== null ? getTrend(price, emaFast, emaSlow) : null,
     monthCloses,
     monthChange: monthCloses.length > MONTH_TRADING_DAYS ? price / monthCloses[0]! - 1 : null,
+    phase: null,
     isStale: isDateStale(date, isProvisional, now),
   }
 }
 
 export function summarizeStock(
-  { code, name, candles, isLastCandleProvisional }: MarketData,
+  data: MarketData,
   periods: IndicatorPeriods,
   now: number,
 ): StockSummary {
+  const { code, name, candles, isLastCandleProvisional } = data
   const { date, volume } = candles.at(-1)!
   const closes = candles.map(({ close }) => close)
   const quote = { code, name, date, isProvisional: isLastCandleProvisional, volume, closes }
   const { relativeVolume } = computeIndicators(candles, periods).at(-1)!
-  return { ...summarizeQuote(quote, periods, now), relativeVolume }
+  return {
+    ...summarizeQuote(quote, periods, now),
+    relativeVolume,
+    phase: summarizeFlow(getClosedCandles(data))?.phase ?? null,
+  }
 }
 
 // An old price says nothing about how the stock moves now.
@@ -110,6 +119,7 @@ const matches: Record<QuickFilter, (row: StockRow) => boolean> = {
   down: (row) => (current(row)?.change ?? 0) < 0,
   busy: (row) => (current(row)?.relativeVolume ?? 0) >= listLimits.busyVolume,
   uptrend: (row) => current(row)?.trend === 'up',
+  accumulated: (row) => current(row)?.phase === 'quietBuying',
   oversold: (row) => (current(row)?.rsi ?? 100) <= listLimits.oversoldRsi,
   signal: ({ signals }) => signals.length > 0,
   lq45: ({ isLq45 }) => isLq45,

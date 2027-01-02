@@ -10,7 +10,7 @@ darkScheme.addEventListener('change', ({ matches }) => (isSystemDark.value = mat
 export const themeChoice = usePreference(
   'tradelens.theme',
   z.enum(['system', 'light', 'dark']),
-  'system',
+  'dark',
 )
 
 export const theme = computed(() => {

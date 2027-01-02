@@ -20,7 +20,7 @@
           choice = JSON.parse(localStorage.getItem('tradelens.theme'))
         } catch {}
         const isSystemDark = matchMedia('(prefers-color-scheme: dark)').matches
-        const isDark = choice === 'dark' || (choice !== 'light' && isSystemDark)
+        const isDark = choice === 'system' ? isSystemDark : choice !== 'light'
         document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
       }
     </script>

@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 
+import { brokerSummarySchema, type FlowPeriod } from '@/schemas/broker'
 import {
   apiErrorSchema,
   marketDataSchema,
@@ -45,6 +46,9 @@ export function getMarketData(code: string): Promise<MarketData> {
   pendingRequests.set(code, loading)
   return loading
 }
+
+export const getBrokerSummary = (code: string, period: FlowPeriod) =>
+  request(`/api/broker?kode=${encodeURIComponent(code)}&periode=${period}`, brokerSummarySchema)
 
 export const getQuotes = ({ refresh = false } = {}) =>
   request('/api/daftar-saham', quoteListSchema, { cache: refresh ? 'reload' : 'default' })

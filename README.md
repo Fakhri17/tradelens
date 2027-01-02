@@ -6,6 +6,8 @@ Web untuk membantu menganalisis saham IDX: mencari kandidat, menguji aturan lewa
 - **BPJS:** beli pagi, jual sore
 - **BSJP:** beli sore, jual pagi
 
+Setiap saham juga punya panel bandarmologi: jejak akumulasi dan distribusi, siapa broker yang beli dan jual, lalu kesimpulan apakah sahamnya boleh dipertimbangkan, ditunggu, atau dilewati.
+
 TradeLens tidak mengirim order dan tidak menjanjikan untung. Order tetap dipasang sendiri lewat broker.
 
 ## Menjalankan di komputer
@@ -17,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Buka alamat yang muncul di terminal. Harga saham diambil langsung dari internet, tanpa API key dan tanpa file `.env`.
+Buka alamat yang muncul di terminal. Harga saham diambil langsung dari internet, tanpa API key. Hanya ringkasan broker yang butuh API key, lihat [Bandarmologi](#bandarmologi).
 
 | Perintah             | Kegunaan                                                                      |
 | -------------------- | ----------------------------------------------------------------------------- |
@@ -30,7 +32,7 @@ Buka alamat yang muncul di terminal. Harga saham diambil langsung dari internet,
 
 ## Deploy ke Netlify
 
-`netlify.toml` sudah mengatur perintah build, folder hasil, versi Node, dan pengalihan halaman. Tidak ada environment variable yang perlu diisi.
+`netlify.toml` sudah mengatur perintah build, folder hasil, versi Node, dan pengalihan halaman. Environment variable hanya perlu diisi kalau mau memakai ringkasan broker, lihat [Bandarmologi](#bandarmologi).
 
 1. Push branch yang mau dipakai ke GitHub.
 2. Di Netlify, tambahkan project baru dari repository GitHub ini.
@@ -55,6 +57,29 @@ Kode dan bidang usaha saham berasal dari [Daftar perusahaan yang tercatat di Bur
 
 Respons yang berhasil disimpan 5 menit. Error tidak disimpan.
 
+## Bandarmologi
+
+Isi panelnya berasal dari dua data yang berbeda:
+
+| Bagian           | Sumber                         | Catatan                                                              |
+| ---------------- | ------------------------------ | -------------------------------------------------------------------- |
+| Jejak volume     | Harga dan volume Yahoo Finance | **Perkiraan**, bukan data broker. Tersedia untuk semua saham         |
+| Ringkasan broker | IndexAlpha                     | Transaksi asli per broker. Butuh API key, diambil hanya saat diminta |
+
+**Jejak volume** menilai setiap hari dari posisi harga tutupnya: tutup dekat harga tertinggi dihitung sebagai volume beli, dekat harga terendah sebagai volume jual. Kalau harga belum naik tapi volumenya condong beli, tandanya disebut akumulasi senyap. Kebalikannya distribusi terselubung. Rumus dan batasnya ada di `src/core/flow/moneyFlow.ts`.
+
+**Ringkasan broker** membandingkan 3 pembeli bersih terbesar dengan 3 penjual bersih terbesar. Pembelian yang terkumpul di sedikit broker dianggap akumulasi. Broker cuma perantara, jadi kodenya bukan bukti siapa pembeli aslinya.
+
+**Kesimpulan** menggabungkan sinyal strategi, tren, jejak volume, broker, jarak harga dari rata-rata beli, IHSG, dan likuiditas. Aturannya ada di `src/core/flow/verdict.ts` dan **belum pernah diuji untung-ruginya**.
+
+### Memasang API key broker
+
+1. Buat akun dan API key di [indexalpha.id](https://indexalpha.id). Per Januari 2027 paket gratisnya 5 permintaan per hari.
+2. Di komputer: buat file `.env` di folder project, isi `INDEXALPHA_API_KEY=YOUR_API_KEY`, lalu jalankan ulang `npm run dev`. File ini sudah diabaikan Git.
+3. Di Netlify: tambahkan `INDEXALPHA_API_KEY` di Environment variables, lalu deploy ulang.
+
+Key hanya dibaca di server. Tapi `/api/broker` terbuka untuk siapa pun yang tahu alamat webmu, jadi orang lain bisa menghabiskan jatahmu. Kalau webnya publik, lindungi dulu dengan password atau jangan pasang key-nya di sana.
+
 ## Data yang harus diperbarui
 
 Daftar saham dan aturan bursa ditulis di kode. Semuanya **BELUM DIVERIFIKASI** ke idx.co.id. Setelah dicek, ubah `verified` menjadi `true` di file yang sama.
@@ -65,6 +90,7 @@ Daftar saham dan aturan bursa ditulis di kode. Semuanya **BELUM DIVERIFIKASI** k
 | Daftar semua saham         | `src/config/stocks.ts`   | Tambah kode setiap ada IPO      |
 | Batas ARA dan ARB          | `src/config/exchange.ts` | 30 Juni 2027                    |
 | Hari libur bursa           | `src/config/exchange.ts` | 31 Desember 2027                |
+| Daftar broker ritel        | `src/config/brokers.ts`  | Cek kalau ada broker baru       |
 | Sektor saham               | `src/config/stocks.ts`   | Cek setiap daftar LQ45 berganti |
 | Jam bursa dan fraksi harga | `src/config/exchange.ts` | Cek kalau BEI mengubah aturan   |
 
@@ -72,7 +98,7 @@ Lewat dari tanggal itu, aplikasi tetap memakai data lama. Tahun tanpa daftar lib
 
 ## Penyimpanan
 
-Tidak ada akun dan tidak ada database di server. Jurnal, favorit, pengaturan, dan riwayat uji tersimpan di browser yang dipakai. Artinya:
+Tidak ada akun dan tidak ada database di server. Jurnal, favorit beserta catatannya, pengaturan, riwayat uji, dan ringkasan broker tersimpan di browser yang dipakai. Artinya:
 
 - Data tidak berpindah antar perangkat, antar browser, atau antar alamat web. Data di `localhost` juga tidak ikut ke alamat Netlify.
 - Data hilang kalau data browser dihapus.
@@ -94,14 +120,14 @@ Data dibagi menjadi 70% awal untuk mencoba pengaturan dan 30% akhir untuk uji ak
 
 ## Struktur kode
 
-| Folder                                         | Isi                                                                                             |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/core/`                                    | Perhitungan: indikator, strategi, backtest, metrik, lot. Tidak bergantung pada Vue atau browser |
-| `src/config/`                                  | Daftar saham dan aturan bursa                                                                   |
-| `src/services/`                                | Pengambilan data harga                                                                          |
-| `src/repositories/`                            | Penyimpanan di browser                                                                          |
-| `src/stores/`, `src/views/`, `src/components/` | State dan tampilan                                                                              |
-| `netlify/functions/`                           | API harga                                                                                       |
+| Folder                                         | Isi                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/core/`                                    | Perhitungan: indikator, strategi, bandarmologi, backtest, metrik, lot. Tidak bergantung pada Vue atau browser |
+| `src/config/`                                  | Daftar saham dan aturan bursa                                                                                 |
+| `src/services/`                                | Pengambilan data harga                                                                                        |
+| `src/repositories/`                            | Penyimpanan di browser                                                                                        |
+| `src/stores/`, `src/views/`, `src/components/` | State dan tampilan                                                                                            |
+| `netlify/functions/`                           | API harga                                                                                                     |
 
 Hurufnya Plus Jakarta Sans, disimpan di `public/fonts/` beserta lisensinya (SIL Open Font License).
 

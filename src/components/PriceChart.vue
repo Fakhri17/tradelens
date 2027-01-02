@@ -11,12 +11,19 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
+  type SeriesMarker,
   type Time,
 } from 'lightweight-charts'
 
 import type { IndicatorRow } from '@/core/indicators/indicators'
 import type { Candle } from '@/schemas/market'
 import { formatCompact, formatDate, formatNumber } from '@/utils/format'
+
+export interface PriceLevel {
+  title: string
+  price: number
+  color: 'average' | 'up' | 'down'
+}
 
 const {
   candles,
@@ -27,6 +34,8 @@ const {
   rsiLevel,
   strategyName,
   signalDates,
+  levels,
+  phaseDates,
 } = defineProps<{
   candles: Candle[]
   indicators: IndicatorRow[]
@@ -36,6 +45,8 @@ const {
   rsiLevel: number
   strategyName: string
   signalDates: string[] | null
+  levels: PriceLevel[]
+  phaseDates: { buying: string[]; selling: string[] }
 }>()
 
 const container = useTemplateRef('container')
@@ -68,7 +79,8 @@ let emaSlowSeries: ISeriesApi<'Line'> | undefined
 let rsiSeries: ISeriesApi<'Line'> | undefined
 let rsiLevelLine: IPriceLine | undefined
 let signalMarkers: ISeriesMarkersPluginApi<Time> | undefined
-let markerColor = ''
+let levelLines: IPriceLine[] = []
+let getColor: (name: string) => string
 
 function toLine(key: 'emaFast' | 'emaSlow' | 'rsi') {
   return candles.flatMap(({ date }, index) => {
@@ -86,20 +98,48 @@ function renderSeries() {
   emaSlowSeries?.setData(toLine('emaSlow'))
   rsiSeries?.setData(toLine('rsi'))
   rsiLevelLine?.applyOptions({ price: rsiLevel })
-  signalMarkers?.setMarkers(
-    (signalDates ?? []).map((date) => ({
-      time: date,
-      position: 'belowBar',
-      shape: 'circle',
-      color: markerColor,
-    })),
+  levelLines.forEach((line) => priceSeries?.removePriceLine(line))
+  levelLines = levels.flatMap(
+    ({ title, price, color }) =>
+      priceSeries?.createPriceLine({
+        title,
+        price,
+        color: getColor(color),
+        axisLabelTextColor: getColor('surface'),
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+      }) ?? [],
   )
+  const markers: SeriesMarker<Time>[] = [
+    ...phaseDates.buying.map((time) => ({
+      time,
+      position: 'belowBar' as const,
+      shape: 'arrowUp' as const,
+      color: getColor('up'),
+      text: 'Akum',
+    })),
+    ...phaseDates.selling.map((time) => ({
+      time,
+      position: 'aboveBar' as const,
+      shape: 'arrowDown' as const,
+      color: getColor('down'),
+      text: 'Dist',
+    })),
+    ...(signalDates ?? []).map((time) => ({
+      time,
+      position: 'belowBar' as const,
+      shape: 'circle' as const,
+      color: getColor('accent'),
+    })),
+  ]
+  signalMarkers?.setMarkers(markers.sort((a, b) => String(a.time).localeCompare(String(b.time))))
 }
 
 onMounted(() => {
   if (!container.value) return
   const styles = getComputedStyle(document.documentElement)
   const color = (name: string) => styles.getPropertyValue(`--color-${name}`).trim()
+  getColor = color
 
   chart = createChart(container.value, {
     autoSize: true,
@@ -111,7 +151,8 @@ onMounted(() => {
     },
     grid: { vertLines: { visible: false }, horzLines: { color: color('line') } },
     rightPriceScale: { borderColor: color('line') },
-    timeScale: { borderColor: color('line') },
+    // Keeps the newest candles clear of the price level titles at the right edge.
+    timeScale: { borderColor: color('line'), rightOffset: 15 },
     localization: { locale: 'id-ID', dateFormat: 'dd MMM yyyy' },
     handleScroll: { vertTouchDrag: false },
   })
@@ -123,7 +164,7 @@ onMounted(() => {
     downColor: color('down'),
     borderDownColor: color('down'),
     wickDownColor: color('down'),
-    priceLineColor: color('accent'),
+    priceLineColor: color('muted'),
     priceFormat: { type: 'custom', minMove: 1, formatter: formatNumber },
   })
   const lineOptions = {
@@ -160,7 +201,6 @@ onMounted(() => {
     lineWidth: 1,
     lineStyle: LineStyle.Dashed,
   })
-  markerColor = color('accent')
   signalMarkers = createSeriesMarkers(priceSeries)
   chart.panes()[0]?.setStretchFactor(4)
   chart.panes()[1]?.setStretchFactor(1)
@@ -171,7 +211,7 @@ onMounted(() => {
   renderSeries()
 })
 
-watch(() => [candles, indicators, signalDates, rsiLevel], renderSeries)
+watch(() => [candles, indicators, signalDates, rsiLevel, levels, phaseDates], renderSeries)
 
 onBeforeUnmount(() => chart?.remove())
 </script>
@@ -208,6 +248,10 @@ onBeforeUnmount(() => chart?.remove())
         Di riwayat ini belum pernah ada hari yang memenuhi semua syarat {{ strategyName }}.
       </template>
     </p>
+    <p class="mt-1 max-w-prose">
+      Panah Akum menandai hari pertama akumulasi senyap, panah Dist hari pertama distribusi
+      terselubung. Dua-duanya perkiraan dari harga dan volume 20 hari.
+    </p>
     <details class="mt-1 max-w-prose text-sm text-muted">
       <summary class="py-3 hover:text-ink">Cara membaca grafik ini</summary>
       <ul class="list-disc space-y-1 pb-2 pl-5">
@@ -216,8 +260,9 @@ onBeforeUnmount(() => chart?.remove())
           dengan harga buka, batang merah isi berarti turun.
         </li>
         <li>
-          Garis biru adalah rata-rata harga {{ emaFastPeriod }} hari, garis yang satu lagi rata-rata
-          {{ emaSlowPeriod }} hari (EMA).
+          Garis biru adalah rata-rata harga {{ emaFastPeriod }} hari, garis oranye rata-rata
+          {{ emaSlowPeriod }} hari (EMA). Garis putus-putus menunjukkan harga rata-rata beli, batas
+          rugi, dan target.
         </li>
         <li>Bagian tengah adalah volume, jumlah lembar saham yang diperdagangkan hari itu.</li>
         <li>

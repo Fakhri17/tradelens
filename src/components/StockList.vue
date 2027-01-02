@@ -29,11 +29,8 @@ import ScanControls from './ScanControls.vue'
 import ShowMore from './ShowMore.vue'
 import StockListItem from './StockListItem.vue'
 
-// Only the scanned codes have volumes and signals. The home page lists every other stock too.
-const { scannedCodes, page } = defineProps<{
-  scannedCodes: string[]
-  page: 'home' | 'favorites'
-}>()
+// Only the scanned codes have volumes and signals.
+const { scannedCodes } = defineProps<{ scannedCodes: string[] }>()
 
 const quickLabels: Record<QuickFilter, { label: string; hint: string }> = {
   up: { label: 'Lagi naik', hint: 'harganya naik dibanding hari bursa sebelumnya' },
@@ -45,6 +42,10 @@ const quickLabels: Record<QuickFilter, { label: string; hint: string }> = {
   uptrend: {
     label: 'Tren naik',
     hint: 'harganya di atas rata-rata jangka pendek dan jangka panjangnya',
+  },
+  accumulated: {
+    label: 'Akumulasi senyap',
+    hint: 'sebulan ini harganya belum naik tapi volumenya condong ke sisi beli, baru dihitung untuk LQ45 dan favoritmu',
   },
   oversold: {
     label: 'Turun banyak',
@@ -84,7 +85,7 @@ const now = useNow()
 
 const text = ref('')
 const filters = usePreference(
-  `tradelens.${page}-stock-filters`,
+  'tradelens.home-stock-filters',
   z.object({
     quick: z.array(z.enum(quickFilters)),
     sector: z.string(),
@@ -99,10 +100,7 @@ const moreCount = computed(
   () => [filters.value.sector, filters.value.maxLotPrice].filter(Boolean).length,
 )
 
-const isHome = page === 'home'
-const codes = computed(() =>
-  isHome ? [...new Set([...allStocks.codes, ...scannedCodes])] : scannedCodes,
-)
+const codes = computed(() => [...new Set([...allStocks.codes, ...scannedCodes])])
 const isScanned = computed(() => store.hasScanned(scannedCodes))
 const signals = computed(() => (isScanned.value ? store.getSignals(scannedCodes, now.value) : []))
 const quoteSummaries = computed(
@@ -148,14 +146,12 @@ const shownCount = ref(PAGE_SIZE)
 watch([filters, text], () => (shownCount.value = PAGE_SIZE), { deep: true })
 const chips = computed(() => {
   const { quick } = filters.value
-  return quickFilters
-    .filter((name) => isHome || !['favorite', 'lq45'].includes(name))
-    .map((name) => ({
-      name,
-      ...quickLabels[name],
-      isActive: quick.includes(name),
-      count: search(quick.includes(name) ? quick : toggleQuickFilter(quick, name)).length,
-    }))
+  return quickFilters.map((name) => ({
+    name,
+    ...quickLabels[name],
+    isActive: quick.includes(name),
+    count: search(quick.includes(name) ? quick : toggleQuickFilter(quick, name)).length,
+  }))
 })
 const activeChips = computed(() => chips.value.filter(({ isActive }) => isActive))
 const sectors = computed(() =>
@@ -190,7 +186,7 @@ function openFirst() {
   if (code) router.push({ name: 'stock', params: { kode: code } })
 }
 
-if (isHome) store.loadQuotes()
+store.loadQuotes()
 
 const chipClass =
   'flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-muted bg-surface px-3 font-semibold hover:border-accent hover:text-accent active:bg-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent'
@@ -285,7 +281,7 @@ const chipClass =
 
     <div class="mt-3 mb-2 flex flex-wrap items-center justify-between gap-x-6 md:mt-5">
       <h2 class="text-lg font-bold" aria-live="polite">{{ visibleRows.length }} saham</h2>
-      <ScanControls :codes="scannedCodes" @refresh="isHome && store.loadQuotes({ refresh: true })">
+      <ScanControls :codes="scannedCodes" @refresh="store.loadQuotes({ refresh: true })">
         <p v-if="latest" class="text-sm text-muted">
           {{
             latest.isMoving
@@ -296,7 +292,7 @@ const chipClass =
       </ScanControls>
     </div>
 
-    <p v-if="isHome && quotesError" role="alert" class="mb-3 font-semibold text-down">
+    <p v-if="quotesError" role="alert" class="mb-3 font-semibold text-down">
       Harga saham di luar LQ45 dan favoritmu belum bisa diambil. {{ quotesError }}
     </p>
 

@@ -1,5 +1,5 @@
 import { database } from '@/lib/indexeddb/database'
-import { stockCodeSchema } from '@/schemas/market'
+import { noteSchema, stockCodeSchema } from '@/schemas/market'
 
 export async function readWatchlist(): Promise<string[]> {
   try {
@@ -11,8 +11,18 @@ export async function readWatchlist(): Promise<string[]> {
   }
 }
 
-export async function addToWatchlist(code: string): Promise<void> {
-  await database.watchlist.put({ code })
+export async function readNotes(): Promise<Map<string, string>> {
+  const stored = await database.watchlist.toArray()
+  return new Map(
+    stored.flatMap(({ code, note }) => {
+      const text = noteSchema.safeParse(note).data
+      return text && stockCodeSchema.safeParse(code).success ? [[code, text] as const] : []
+    }),
+  )
+}
+
+export async function addToWatchlist(code: string, note?: string): Promise<void> {
+  await database.watchlist.put({ code, note })
 }
 
 export async function removeFromWatchlist(code: string): Promise<void> {

@@ -21,6 +21,7 @@ const router = createRouter({
       name: 'stock',
       component: () => import('@/views/StockDetailView.vue'),
       props: ({ params }) => ({ code: String(params.kode).toUpperCase() }),
+      meta: { isWide: true },
     },
     {
       path: '/screener',
@@ -32,7 +33,7 @@ const router = createRouter({
       path: '/watchlist',
       name: 'watchlist',
       component: () => import('@/views/WatchlistView.vue'),
-      meta: { title: 'Favorit' },
+      meta: { title: 'Favorit', isWide: true },
     },
     {
       path: '/backtest',
