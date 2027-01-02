@@ -1,226 +1,219 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import DataBackup from '@/components/DataBackup.vue'
 import { defaultSettings, settingsSchema, type Settings } from '@/schemas/settings'
 import { useSettingsStore } from '@/stores/settings'
 
+const volumeFields = [
+  {
+    key: 'volumePeriod',
+    label: 'Rata-rata volume dihitung dari berapa hari',
+    hint: 'Dipakai juga untuk rata-rata transaksi harian.',
+  },
+  {
+    key: 'volumeMultiplier',
+    label: 'Seberapa ramai dibanding biasanya, dalam kali',
+    hint: '1,5 berarti volumenya harus lebih dari 1,5 kali rata-rata.',
+  },
+]
+
 const sections = [
   {
-    key: 'general',
-    title: 'Umum',
+    key: 'risk',
+    title: 'Modal dan batas rugi',
+    summary: 'Angka awal untuk Hitung lot.',
     fields: [
       {
-        key: 'minAverageValueBillion',
-        label: 'Nilai transaksi harian minimal, dalam miliar rupiah',
-        hint: 'Saham yang lebih sepi dari ini dianggap sulit dijual kembali.',
+        key: 'capitalMillion',
+        label: 'Modal trading, dalam juta rupiah',
+        hint: '10 berarti Rp 10 juta.',
       },
       {
-        key: 'maxDelayMinutes',
-        label: 'Batas keterlambatan data, dalam menit',
-        hint: 'Saat bursa buka, data yang lebih lambat dari ini diberi label tertunda dan tidak dipakai untuk sinyal BSJP.',
+        key: 'riskPercent',
+        label: 'Rugi maksimal per transaksi, dalam persen modal',
+        hint: '1 berarti paling banyak rugi Rp 1 dari tiap Rp 100 modal.',
       },
       {
-        key: 'buyFeePercent',
-        label: 'Fee beli, dalam persen',
-        hint: 'Biaya broker setiap kali membeli. Lihat tarif broker Anda.',
+        key: 'maxAllocationPercent',
+        label: 'Batas modal untuk satu saham, dalam persen',
+        hint: 'Supaya modalmu tidak menumpuk di satu saham.',
       },
       {
-        key: 'sellFeePercent',
-        label: 'Fee jual, dalam persen',
-        hint: 'Biaya broker setiap kali menjual, termasuk pajak penjualan.',
-      },
-      {
-        key: 'slippageTicks',
-        label: 'Slippage, dalam fraksi harga',
-        hint: 'Selisih harga saat order terisi. 1 berarti beli dan jual masing-masing lebih buruk satu fraksi.',
-      },
-      {
-        key: 'rejectBearishMarket',
-        label: 'Tolak sinyal saat IHSG Bearish',
-        hint: 'Berlaku untuk screener, sinyal saham, dan backtest. Kalau data IHSG tidak ada, sinyal juga ditolak. BSJP memakai IHSG penutupan hari bursa sebelumnya.',
+        key: 'gapScenarioPercent',
+        label: 'Perkiraan turun terburuk untuk BSJP, dalam persen',
+        hint: 'BSJP tidak punya batas rugi, jadi ruginya diperkirakan dari angka ini.',
       },
     ],
   },
   {
-    key: 'risk',
-    title: 'Modal dan risiko',
+    key: 'general',
+    title: 'Biaya broker dan saringan saham',
+    summary: 'Berlaku untuk semua strategi.',
     fields: [
       {
-        key: 'capitalMillion',
-        label: 'Modal, dalam juta rupiah',
-        hint: 'Seluruh modal trading Anda. Isian ini dan di bawahnya menjadi nilai awal kalkulator lot.',
+        key: 'buyFeePercent',
+        label: 'Biaya beli, dalam persen',
+        hint: 'Lihat tarif di aplikasi brokermu.',
       },
       {
-        key: 'riskPercent',
-        label: 'Risiko per trade, dalam persen modal',
-        hint: 'Rugi terbesar yang Anda terima di satu trade. Angka 1 berarti Rp 1 dari setiap Rp 100 modal.',
+        key: 'sellFeePercent',
+        label: 'Biaya jual, dalam persen',
+        hint: 'Termasuk pajak penjualan.',
       },
       {
-        key: 'maxAllocationPercent',
-        label: 'Alokasi maksimum per saham, dalam persen modal',
-        hint: 'Membatasi besarnya satu posisi, walaupun batas risikonya masih longgar.',
+        key: 'slippageTicks',
+        label: 'Selisih harga saat order terisi, dalam fraksi',
+        hint: 'Harga asli sering sedikit lebih jelek dari yang terlihat (slippage). 1 berarti meleset satu fraksi saat beli dan satu saat jual.',
       },
       {
-        key: 'gapScenarioPercent',
-        label: 'Skenario dibuka turun untuk BSJP, dalam persen',
-        hint: 'BSJP tidak punya stop, jadi kalkulator lot memakai penurunan ini sebagai perkiraan rugi.',
+        key: 'minAverageValueBillion',
+        label: 'Transaksi harian minimal, dalam miliar rupiah',
+        hint: 'Saham yang lebih sepi dari ini dilewati, karena susah dijual lagi.',
+      },
+      {
+        key: 'maxDelayMinutes',
+        label: 'Harga boleh telat berapa menit',
+        hint: 'Saat bursa buka, harga yang lebih telat dari ini ditandai tertunda dan tidak dipakai untuk sinyal BSJP.',
+      },
+      {
+        key: 'rejectBearishMarket',
+        label: 'Jangan kasih sinyal saat IHSG lagi turun',
+        hint: 'Berlaku untuk Sinyal beli, halaman saham, dan Uji strategi. Kalau data IHSG tidak ada, sinyalnya juga ditahan. BSJP melihat IHSG di penutupan hari bursa sebelumnya.',
       },
     ],
   },
   {
     key: 'swing',
-    title: 'Swing',
+    title: 'Aturan Swing',
+    summary: 'Ditahan beberapa hari.',
     fields: [
       {
         key: 'emaFast',
-        label: 'Periode EMA cepat',
-        hint: 'Rata-rata harga jangka pendek, dalam hari bursa.',
+        label: 'Rata-rata harga jangka pendek, dalam hari',
+        hint: 'Garis EMA cepat di grafik.',
       },
       {
         key: 'emaSlow',
-        label: 'Periode EMA lambat',
-        hint: 'Rata-rata harga jangka panjang. Sinyal butuh data minimal tiga kali periode ini.',
+        label: 'Rata-rata harga jangka panjang, dalam hari',
+        hint: 'Garis EMA lambat di grafik. Sinyal baru muncul kalau riwayat harganya minimal tiga kali angka ini.',
       },
       {
         key: 'rsiPeriod',
-        label: 'Periode RSI',
-        hint: 'RSI mengukur kuat lemahnya kenaikan harga, dari 0 sampai 100.',
+        label: 'Tenaga beli (RSI) dihitung dari berapa hari',
+        hint: 'RSI membandingkan kenaikan dan penurunan harga, dari 0 sampai 100.',
       },
       {
         key: 'rsiLevel',
-        label: 'Level RSI',
-        hint: 'Syarat lolos saat RSI naik melewati angka ini.',
+        label: 'Batas tenaga beli (RSI)',
+        hint: 'Terpenuhi saat RSI naik melewati angka ini.',
       },
-      {
-        key: 'volumePeriod',
-        label: 'Periode rata-rata volume dan nilai transaksi',
-        hint: 'Jumlah hari bursa yang dirata-rata.',
-      },
-      {
-        key: 'volumeMultiplier',
-        label: 'Pengali volume',
-        hint: 'Volume hari itu harus lebih dari rata-rata dikali angka ini.',
-      },
+      ...volumeFields,
       {
         key: 'atrPeriod',
-        label: 'Periode ATR',
+        label: 'Gerak harian (ATR) dihitung dari berapa hari',
         hint: 'ATR adalah rata-rata lebar gerak harga dalam sehari.',
       },
       {
         key: 'stopAtrMultiplier',
-        label: 'Jarak stop, dalam kali ATR',
-        hint: 'Stop adalah batas rugi. Angka lebih besar berarti batas rugi lebih jauh dari harga beli.',
+        label: 'Jarak batas rugi, dalam kali gerak harian',
+        hint: 'Makin besar angkanya, makin jauh batas rugi dari harga beli.',
       },
       {
         key: 'riskReward',
-        label: 'Jarak target, dalam kali jarak stop',
-        hint: 'Angka 1,5 berarti target untung 1,5 kali lebih jauh daripada batas rugi.',
+        label: 'Jarak target jual, dalam kali jarak batas rugi',
+        hint: '1,5 berarti target untungnya 1,5 kali lebih jauh dari batas rugi.',
       },
       {
         key: 'maxHoldingDays',
         label: 'Paling lama ditahan, dalam hari bursa',
-        hint: 'Kalau stop dan target tidak kena, saham dijual di harga tutup hari ini. Hari beli dihitung hari ke-1.',
+        hint: 'Kalau batas rugi dan target belum kena, saham dijual di harga tutup hari ini. Hari beli dihitung hari ke-1.',
       },
     ],
   },
   {
     key: 'bpjs',
-    title: 'BPJS, beli pagi jual sore',
+    title: 'Aturan BPJS',
+    summary: 'Beli pagi, jual sore.',
     fields: [
       {
         key: 'emaPeriod',
-        label: 'Periode EMA',
-        hint: 'Harga tutup harus di atas rata-rata harga selama jumlah hari ini.',
+        label: 'Rata-rata harga, dalam hari',
+        hint: 'Harga tutup harus di atas rata-rata ini (EMA).',
       },
       {
         key: 'minRangePositionPercent',
-        label: 'Posisi penutupan minimal, dalam persen',
+        label: 'Seberapa dekat ke harga tertinggi, dalam persen',
         hint: '100 berarti tutup di harga tertinggi hari itu, 0 di harga terendah.',
       },
-      {
-        key: 'volumePeriod',
-        label: 'Periode rata-rata volume dan nilai transaksi',
-        hint: 'Jumlah hari bursa yang dirata-rata.',
-      },
-      {
-        key: 'volumeMultiplier',
-        label: 'Pengali volume',
-        hint: 'Volume hari itu harus lebih dari rata-rata dikali angka ini.',
-      },
+      ...volumeFields,
       {
         key: 'maxGapPercent',
-        label: 'Gap naik maksimal, dalam persen',
-        hint: 'Kalau harga buka naik lebih dari ini dibanding penutupan kemarin, order dibatalkan.',
+        label: 'Batal beli kalau dibuka naik lebih dari, dalam persen',
+        hint: 'Dibanding harga tutup kemarin.',
       },
       {
         key: 'stopPercent',
-        label: 'Jarak stop, dalam persen',
-        hint: 'Batas rugi di bawah harga beli.',
+        label: 'Jarak batas rugi, dalam persen',
+        hint: 'Dihitung ke bawah dari harga beli.',
       },
       {
         key: 'targetPercent',
-        label: 'Jarak target, dalam persen',
-        hint: 'Target untung di atas harga beli. Kalau tidak kena, saham dijual saat penutupan.',
+        label: 'Jarak target jual, dalam persen',
+        hint: 'Dihitung ke atas dari harga beli. Kalau tidak kena, saham dijual saat penutupan.',
       },
     ],
   },
   {
     key: 'bsjp',
-    title: 'BSJP, beli sore jual pagi',
+    title: 'Aturan BSJP',
+    summary: 'Beli sore, jual besok pagi.',
     fields: [
       {
         key: 'minutesBeforeClose',
-        label: 'Mulai dihitung, dalam menit sebelum bursa tutup',
-        hint: 'Makin dekat ke penutupan, makin mirip datanya dengan harga tutup, tapi makin sempit waktu untuk membeli.',
+        label: 'Sinyal mulai dihitung berapa menit sebelum tutup',
+        hint: 'Makin dekat ke penutupan, harganya makin mirip harga tutup, tapi waktu belinya makin sempit.',
       },
       {
         key: 'emaPeriod',
-        label: 'Periode EMA',
-        hint: 'Harga harus di atas rata-rata harga selama jumlah hari ini.',
+        label: 'Rata-rata harga, dalam hari',
+        hint: 'Harga harus di atas rata-rata ini (EMA).',
       },
       {
         key: 'minRangePositionPercent',
-        label: 'Posisi harga minimal, dalam persen',
+        label: 'Seberapa dekat ke harga tertinggi, dalam persen',
         hint: '100 berarti di harga tertinggi hari itu, 0 di harga terendah.',
       },
-      {
-        key: 'volumePeriod',
-        label: 'Periode rata-rata volume dan nilai transaksi',
-        hint: 'Jumlah hari bursa yang dirata-rata.',
-      },
-      {
-        key: 'volumeMultiplier',
-        label: 'Pengali volume',
-        hint: 'Volume sementara hari itu harus lebih dari rata-rata dikali angka ini.',
-      },
+      ...volumeFields,
       {
         key: 'rejectUpperLimit',
-        label: 'Tolak saham yang sudah menyentuh ARA',
-        hint: 'ARA adalah batas kenaikan harga dalam sehari. Di harga itu order beli sulit terisi.',
+        label: 'Lewati saham yang sudah mentok di batas atas (ARA)',
+        hint: 'Di harga itu biasanya susah kebagian.',
       },
     ],
   },
   {
     key: 'backtest',
-    title: 'Backtest',
+    title: 'Uji strategi',
+    summary: 'Modal dan batas peringatannya.',
     fields: [
       {
         key: 'capitalPerStockMillion',
         label: 'Modal per saham, dalam juta rupiah',
-        hint: 'Dipakai untuk setiap trade dan dibulatkan ke bawah menjadi lot.',
+        hint: 'Dipakai untuk tiap transaksi, lalu dibulatkan ke bawah jadi lot.',
       },
       {
         key: 'maxDrawdownPercent',
-        label: 'Batas drawdown, dalam persen',
-        hint: 'Drawdown adalah penurunan modal dari titik tertingginya. Di atas angka ini muncul peringatan.',
+        label: 'Ingatkan kalau modal turun lebih dari, dalam persen',
+        hint: 'Dihitung dari titik tertinggi modal (drawdown).',
       },
     ],
   },
   {
     key: 'ranking',
-    title: 'Bobot skor screener',
+    title: 'Urutan saham di Sinyal beli',
+    summary: 'Bobot untuk menghitung skor.',
     fields: [
       {
         key: 'trend',
@@ -229,28 +222,28 @@ const sections = [
       },
       {
         key: 'momentum',
-        label: 'Momentum',
+        label: 'Tenaga beli',
         hint: 'Seberapa besar RSI naik dalam sehari.',
       },
       {
         key: 'volume',
-        label: 'Volume',
-        hint: 'Seberapa ramai dibanding rata-ratanya.',
+        label: 'Ramainya hari itu',
+        hint: 'Volume dibanding rata-ratanya.',
       },
       {
         key: 'liquidity',
-        label: 'Likuiditas',
-        hint: 'Seberapa besar nilai transaksi hariannya.',
+        label: 'Gampang dijual lagi',
+        hint: 'Seberapa besar transaksi hariannya.',
       },
       {
         key: 'market',
-        label: 'Kondisi pasar',
-        hint: 'Kondisi IHSG. Nilainya sama untuk semua saham di hari yang sama.',
+        label: 'Kondisi IHSG',
+        hint: 'Nilainya sama untuk semua saham di hari yang sama.',
       },
       {
         key: 'signal',
-        label: 'Kualitas sinyal',
-        hint: 'Berapa banyak syarat strategi yang lolos.',
+        label: 'Syarat yang terpenuhi',
+        hint: 'Makin banyak syarat strategi yang terpenuhi, makin besar nilainya.',
       },
     ],
   },
@@ -258,6 +251,7 @@ const sections = [
 
 const store = useSettingsStore()
 const { settings } = storeToRefs(store)
+const form = useTemplateRef('form')
 
 const draft = ref<Record<string, Record<string, number | boolean | ''>>>({})
 const errors = ref<Record<string, string>>({})
@@ -272,7 +266,7 @@ async function save(next: Settings, success: string) {
     message.value = success
   } catch {
     message.value =
-      'Pengaturan dipakai sekarang, tapi tidak bisa disimpan di browser ini. Nilainya kembali ke awal setelah halaman ditutup.'
+      'Pengaturannya sudah dipakai, tapi tidak bisa disimpan di browser ini. Nilainya kembali ke awal setelah halaman ditutup.'
   }
 }
 
@@ -284,83 +278,88 @@ async function submit() {
   errors.value = Object.fromEntries(
     result.error.issues.map((issue) => [issue.path.join('.'), issue.message]),
   )
+  message.value = 'Belum tersimpan. Perbaiki dulu isian yang ditandai.'
   await nextTick()
-  document.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+  const invalid = form.value?.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]') ?? []
+  for (const input of invalid) input.closest('details')!.open = true
+  invalid[0]?.focus()
 }
 
 function reset() {
+  if (!window.confirm('Kembalikan semua pengaturan ke nilai awal?')) return
   return save(structuredClone(defaultSettings), 'Semua pengaturan kembali ke nilai awal.')
 }
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Pengaturan</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Pengaturan</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Dipakai untuk menghitung sinyal, skor, backtest, dan lot, dan disimpan di browser ini saja.
+    Cukup isi modal dan biaya brokermu. Sisanya boleh dibiarkan, nilai awalnya sudah bisa dipakai.
+    Semua tersimpan di browser ini saja.
   </p>
 
-  <form class="mt-8 max-w-2xl" novalidate @submit.prevent="submit">
-    <fieldset v-for="section in sections" :key="section.key" class="mb-10">
-      <legend class="text-lg font-bold">{{ section.title }}</legend>
-      <div
-        v-for="field in section.fields"
-        :key="field.key"
-        class="grid items-center gap-x-6 gap-y-2 border-b border-line py-3 sm:grid-cols-[1fr_8rem]"
-      >
-        <div>
-          <label :for="`${section.key}.${field.key}`" class="cursor-pointer font-semibold">{{
-            field.label
-          }}</label>
-          <p :id="`${section.key}.${field.key}.hint`" class="text-sm text-muted">
-            {{ field.hint }}
-          </p>
-          <p
-            v-if="errors[`${section.key}.${field.key}`]"
-            :id="`${section.key}.${field.key}.error`"
-            class="text-sm font-semibold text-down"
-          >
-            {{ errors[`${section.key}.${field.key}`] }}
-          </p>
+  <form ref="form" class="mt-6 max-w-2xl" novalidate @submit.prevent="submit">
+    <details
+      v-for="section in sections"
+      :key="section.key"
+      :open="section.key === 'risk'"
+      class="border-b border-line first:border-t"
+    >
+      <summary class="py-4 hover:text-accent">
+        <span class="text-lg font-bold">{{ section.title }}</span>
+        <span class="block pl-4 text-sm text-muted">{{ section.summary }}</span>
+      </summary>
+      <fieldset class="pb-4">
+        <legend class="sr-only">{{ section.title }}</legend>
+        <div
+          v-for="field in section.fields"
+          :key="field.key"
+          class="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-[1fr_8rem]"
+        >
+          <div>
+            <label :for="`${section.key}.${field.key}`" class="cursor-pointer font-semibold">{{
+              field.label
+            }}</label>
+            <p :id="`${section.key}.${field.key}.hint`" class="text-sm text-muted">
+              {{ field.hint }}
+            </p>
+            <p
+              v-if="errors[`${section.key}.${field.key}`]"
+              :id="`${section.key}.${field.key}.error`"
+              class="text-sm font-semibold text-down"
+            >
+              {{ errors[`${section.key}.${field.key}`] }}
+            </p>
+          </div>
+          <input
+            v-if="typeof draft[section.key]![field.key] === 'boolean'"
+            :id="`${section.key}.${field.key}`"
+            v-model="draft[section.key]![field.key]"
+            type="checkbox"
+            :aria-describedby="`${section.key}.${field.key}.hint`"
+            class="size-11 accent-accent sm:justify-self-end"
+          />
+          <input
+            v-else
+            :id="`${section.key}.${field.key}`"
+            v-model.number="draft[section.key]![field.key]"
+            type="number"
+            step="any"
+            inputmode="decimal"
+            :aria-invalid="Boolean(errors[`${section.key}.${field.key}`])"
+            :aria-describedby="`${section.key}.${field.key}.hint ${section.key}.${field.key}.error`"
+            class="field max-w-32 text-right aria-invalid:border-down"
+          />
         </div>
-        <input
-          v-if="typeof draft[section.key]![field.key] === 'boolean'"
-          :id="`${section.key}.${field.key}`"
-          v-model="draft[section.key]![field.key]"
-          type="checkbox"
-          :aria-describedby="`${section.key}.${field.key}.hint`"
-          class="size-11 accent-accent sm:justify-self-end"
-        />
-        <input
-          v-else
-          :id="`${section.key}.${field.key}`"
-          v-model.number="draft[section.key]![field.key]"
-          type="number"
-          step="any"
-          inputmode="decimal"
-          :aria-invalid="Boolean(errors[`${section.key}.${field.key}`])"
-          :aria-describedby="`${section.key}.${field.key}.hint ${section.key}.${field.key}.error`"
-          class="h-11 w-32 rounded border border-muted bg-surface px-3 text-right aria-invalid:border-down"
-        />
-      </div>
-    </fieldset>
+      </fieldset>
+    </details>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <button
-        type="submit"
-        class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
-      >
-        Simpan pengaturan
-      </button>
-      <button
-        type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-        @click="reset"
-      >
-        Kembalikan ke nilai awal
-      </button>
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <button type="submit" class="btn-primary">Simpan pengaturan</button>
+      <button type="button" class="btn-outline" @click="reset">Kembalikan ke nilai awal</button>
       <p role="status" class="basis-full">{{ message }}</p>
     </div>
   </form>
 
-  <DataBackup class="mt-12" />
+  <DataBackup class="mt-10" />
 </template>

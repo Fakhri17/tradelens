@@ -3,188 +3,152 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 
-import BsjpSchedule from '@/components/BsjpSchedule.vue'
 import JournalSummary from '@/components/JournalSummary.vue'
-import MarketSummary from '@/components/MarketSummary.vue'
-import PriceStatus from '@/components/PriceStatus.vue'
-import ScanControls from '@/components/ScanControls.vue'
+import SparkLine from '@/components/SparkLine.vue'
+import StockList from '@/components/StockList.vue'
 import TermTips from '@/components/TermTips.vue'
 import { useNow } from '@/composables/useNow'
+import { useStockCodes } from '@/composables/useStockCodes'
 import { isCalendarVerified } from '@/config/exchange'
-import { lq45 } from '@/config/stocks'
+import { allStocks, lq45 } from '@/config/stocks'
 import { strategyLabels } from '@/config/strategies'
-import { getMarketSession, toJakartaDate } from '@/core/market/calendar'
+import { getMarketSession } from '@/core/market/calendar'
+import type { MarketCondition } from '@/core/market/condition'
 import { getLastSettledDate } from '@/core/market/dataStatus'
-import { sortRows } from '@/core/screener/screener'
-import { getBsjpWindow } from '@/core/strategies/strategies'
-import { strategyNameSchema } from '@/schemas/strategy'
+import { summarizeStock } from '@/core/screener/stockList'
 import { useMarketStore } from '@/stores/market'
 import { useScreenerStore } from '@/stores/screener'
 import { useSettingsStore } from '@/stores/settings'
-import { formatDate, formatDateTime, formatNumber } from '@/utils/format'
+import { formatDate, formatMoment, formatNumber, formatSignedPercent } from '@/utils/format'
 
-const MAX_SHOWN = 5
+const MAX_SIGNALS = 3
 
 const sessionLabels = {
-  open: { title: 'Bursa buka', change: 'sampai' },
-  break: { title: 'Bursa istirahat siang', change: 'buka lagi' },
-  closed: { title: 'Bursa tutup', change: 'buka lagi' },
+  open: 'Bursa lagi buka sampai',
+  break: 'Bursa lagi istirahat siang, buka lagi',
+  closed: 'Bursa lagi tutup, buka lagi',
+}
+
+const conditionTexts: Record<MarketCondition, string> = {
+  bullish: 'Sebulan ini pasar lagi naik.',
+  sideways: 'Sebulan ini pasar belum jelas arahnya.',
+  bearish: 'Sebulan ini pasar lagi turun, lebih hati-hati.',
+  unknown: 'Arah pasar belum bisa dibaca, datanya belum lengkap.',
 }
 
 const store = useScreenerStore()
-const { index, indexError } = storeToRefs(useMarketStore())
+const { index, indexError, conditions } = storeToRefs(useMarketStore())
 const { settings } = storeToRefs(useSettingsStore())
+const { allCodes } = useStockCodes()
 const now = useNow()
 
 const session = computed(() => {
   const { status, changesAt } = getMarketSession(now.value)
-  const { title, change } = sessionLabels[status]
-  return { title, detail: `${change} ${formatDateTime(new Date(changesAt).toISOString())}` }
+  return `${sessionLabels[status]} ${formatMoment(changesAt, now.value)}`
 })
 
-const settledDate = computed(() => getLastSettledDate(now.value))
-const isScanned = computed(() => store.hasScanned(lq45.codes))
-const results = computed(() => {
-  if (!isScanned.value) return []
-  return strategyNameSchema.options.map((strategy) => {
-    const rows = store.getRows(strategy, lq45.codes, now.value)
-    return {
-      strategy,
-      isClosed: strategy === 'bsjp' && now.value < getBsjpWindow(settings.value, now.value).start,
-      evaluatedCount: rows.filter(({ signal }) => signal).length,
-      candidates: sortRows(
-        rows.filter(({ status }) => status === 'met'),
-        'score',
-      ),
-    }
-  })
-})
-const evaluatedCount = computed(() =>
-  Math.max(0, ...results.value.map(({ evaluatedCount }) => evaluatedCount)),
+const ihsg = computed(
+  () => index.value && summarizeStock(index.value, settings.value.swing, now.value),
 )
-const candidateCount = computed(() => {
-  const codes = results.value.flatMap(({ candidates }) => candidates.map(({ code }) => code))
-  return new Set(codes).size
-})
+const condition = computed(
+  () => conditions.value.get(getLastSettledDate(now.value))?.condition ?? 'unknown',
+)
 
-const linkClass = 'font-semibold text-accent underline hover:text-accent-strong active:no-underline'
+const isScanned = computed(() => allCodes.value !== null && store.hasScanned(allCodes.value))
+const hasPrices = computed(() => allCodes.value?.some((code) => store.stocks.get(code)))
+const signals = computed(() =>
+  isScanned.value ? store.getSignals(allCodes.value!, now.value) : [],
+)
+const heroLink = 'font-semibold underline underline-offset-4 active:no-underline'
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Dashboard</h1>
-  <p class="mt-2">
-    <strong>{{ session.title }}</strong>, {{ session.detail }}.
-    <span v-if="!isCalendarVerified" class="block text-sm text-muted">
-      Jam dan hari libur bursa BELUM DIVERIFIKASI ke idx.co.id.
-    </span>
-  </p>
+  <section
+    class="grid gap-x-10 gap-y-3 hero md:grid-cols-[3fr_2fr]"
+    aria-label="Kondisi pasar dan sinyal beli"
+  >
+    <div>
+      <p class="text-sm text-on-hero-muted sm:text-base">{{ session }}.</p>
+      <div v-if="ihsg" class="mt-2 flex items-center justify-between gap-5 md:justify-start">
+        <p>
+          <span class="block text-sm text-on-hero-muted">IHSG {{ formatDate(ihsg.date) }}</span>
+          <span class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {{ formatNumber(ihsg.price) }}
+          </span>
+          <span v-if="ihsg.change !== null" class="ml-2 font-semibold whitespace-nowrap">
+            {{ formatSignedPercent(ihsg.change) }}
+          </span>
+        </p>
+        <SparkLine :values="ihsg.monthCloses" class="w-24 shrink-0 sm:w-36" />
+      </div>
+      <p v-if="ihsg" class="mt-1">{{ conditionTexts[condition] }}</p>
+      <p v-else-if="indexError" class="mt-3">IHSG belum bisa diambil. {{ indexError }}</p>
+      <p v-else role="status" class="mt-3">Mengambil angka IHSG.</p>
+    </div>
 
-  <section class="mt-8" aria-labelledby="candidates-title">
-    <h2 id="candidates-title" class="text-5xl font-bold tracking-tight">
-      <template v-if="!isScanned">Kandidat</template>
-      <template v-else-if="candidateCount">{{ candidateCount }} kandidat</template>
-      <template v-else-if="evaluatedCount">NO TRADE</template>
-      <template v-else>Belum ada hasil</template>
-    </h2>
-    <p class="mt-2 max-w-prose">
-      <template v-if="!isScanned">
-        Memeriksa {{ lq45.codes.length }} saham LQ45 dengan tiga strategi.
+    <div
+      class="border-t border-on-hero/25 pt-2 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-4 md:border-t-0 md:border-l md:pt-0 md:pl-8"
+    >
+      <h2 class="font-bold">Sinyal beli</h2>
+      <p v-if="!isScanned">Lagi dicek satu per satu.</p>
+      <template v-else-if="signals.length">
+        <RouterLink
+          v-for="{ code, strategy } in signals.slice(0, MAX_SIGNALS)"
+          :key="`${code}-${strategy}`"
+          :to="{ name: 'stock', params: { kode: code }, query: { strategi: strategy } }"
+          class="flex min-h-11 items-center gap-2"
+        >
+          <span :class="heroLink">{{ code }}</span>
+          <span>
+            {{ strategyLabels[strategy].name
+            }}<span class="max-md:hidden">, {{ strategyLabels[strategy].hint }}</span>
+          </span>
+        </RouterLink>
       </template>
-      <template v-else-if="candidateCount">
-        Saham LQ45 yang memenuhi semua syarat minimal satu strategi. Ini bukan jaminan untung, lihat
-        dulu hasil ujinya di
-        <RouterLink :to="{ name: 'backtest' }" :class="linkClass">Backtest</RouterLink>.
-      </template>
-      <template v-else-if="evaluatedCount">
-        Tidak ada saham LQ45 yang memenuhi semua syarat salah satu strategi saat ini.
-      </template>
-      <template v-else>
-        Tidak ada saham yang datanya cukup dan terbaru, jadi belum bisa disimpulkan.
-      </template>
-    </p>
-
-    <ul v-if="isScanned" class="mt-4 border-t border-line">
-      <li
-        v-for="result in results"
-        :key="result.strategy"
-        class="grid gap-x-8 gap-y-1 border-b border-line py-3 sm:grid-cols-[14rem_minmax(0,1fr)]"
+      <p v-else class="md:mt-1">
+        {{
+          hasPrices
+            ? 'Belum ada yang memenuhi semua syarat.'
+            : 'Belum bisa dicek, karena harganya gagal diambil.'
+        }}
+      </p>
+      <RouterLink
+        v-if="isScanned"
+        :to="{ name: 'screener' }"
+        class="inline-flex min-h-11 items-center"
+        :class="heroLink"
       >
-        <div>
-          <h3>
-            <RouterLink
-              :to="{ name: 'screener', query: { strategi: result.strategy } }"
-              class="inline-flex min-h-11 items-center text-lg"
-              :class="linkClass"
-            >
-              {{ strategyLabels[result.strategy].name
-              }}<span class="sr-only">, buka di Screener</span>
-            </RouterLink>
-          </h3>
-          <p class="text-sm text-muted">{{ strategyLabels[result.strategy].hint }}</p>
-          <p v-if="result.strategy !== 'bsjp'" class="text-sm text-muted">
-            penutupan {{ formatDate(settledDate) }}
-          </p>
-          <p v-else-if="!result.isClosed" class="text-sm text-muted">
-            <strong class="text-ink">DATA SEMENTARA</strong> {{ formatDate(toJakartaDate(now)) }}
-          </p>
-        </div>
-        <BsjpSchedule v-if="result.isClosed" class="py-2" :settings :now />
-        <p v-else-if="!result.evaluatedCount" class="py-2">
-          Belum bisa dihitung, datanya kurang atau belum terbaru.
-        </p>
-        <p v-else-if="!result.candidates.length" class="py-2">
-          Tidak ada kandidat dari {{ result.evaluatedCount }} saham yang bisa dihitung.
-        </p>
-        <ul v-else class="flex flex-wrap gap-x-8">
-          <li
-            v-for="{ code, score } in result.candidates.slice(0, MAX_SHOWN)"
-            :key="code"
-            class="flex min-h-11 items-center gap-2"
-          >
-            <RouterLink
-              :to="{ name: 'stock', params: { kode: code }, query: { strategi: result.strategy } }"
-              class="inline-flex min-h-11 items-center text-lg"
-              :class="linkClass"
-              >{{ code }}</RouterLink
-            >
-            <span class="text-sm text-muted">skor {{ score }}</span>
-          </li>
-          <li v-if="result.candidates.length > MAX_SHOWN" class="flex min-h-11 items-center">
-            <RouterLink
-              :to="{ name: 'screener', query: { strategi: result.strategy } }"
-              class="inline-flex min-h-11 items-center"
-              :class="linkClass"
-            >
-              {{ result.candidates.length - MAX_SHOWN }} lagi di Screener
-            </RouterLink>
-          </li>
-        </ul>
-      </li>
-    </ul>
-
-    <ScanControls class="mt-4" :codes="lq45.codes" />
-    <TermTips :names="['lq45', 'ihsg', 'ema']" />
+        {{ signals.length > MAX_SIGNALS ? `Lihat semua, ${signals.length}` : 'Lihat rinciannya' }}
+      </RouterLink>
+    </div>
   </section>
 
-  <div class="mt-8 grid gap-x-10 gap-y-10 md:grid-cols-[3fr_2fr]">
-    <MarketSummary
-      v-if="index || indexError"
-      :date="settledDate"
-      :is-filter-active="settings.general.rejectBearishMarket"
-    >
-      <div v-if="index" class="mt-1 mb-3">
-        <p class="text-3xl font-bold tracking-tight">
-          {{ formatNumber(index.candles.at(-1)?.close ?? 0) }}
-        </p>
-        <PriceStatus
-          class="mt-1"
-          :data="index"
-          :now="now"
-          :max-delay-minutes="settings.general.maxDelayMinutes"
-        />
-      </div>
-    </MarketSummary>
-    <p v-else role="status" class="text-muted">Mengambil data IHSG.</p>
-    <JournalSummary />
+  <JournalSummary class="mt-5" />
+
+  <h1 class="mt-5 mb-2 text-2xl sm:mt-7 sm:mb-3 font-extrabold tracking-tight sm:text-3xl">
+    Mau cari saham yang gimana?
+  </h1>
+  <StockList v-if="allCodes" :scanned-codes="allCodes" page="home" />
+
+  <div class="mt-6 max-w-prose text-sm text-muted">
+    <p>
+      Isi daftarnya {{ allStocks.codes.length }} saham di Bursa Efek Indonesia, diperbarui
+      {{ formatDate(allStocks.updatedAt) }}, ditambah favoritmu. Saham yang baru IPO setelah itu
+      bisa dibuka dengan mengetik kodenya. Daftar LQ45 berlaku sampai
+      {{ formatDate(lq45.effectiveTo) }}.
+    </p>
+    <p class="mt-2">
+      Kode dan bidang usahanya dari
+      <a
+        href="https://id.wikipedia.org/wiki/Daftar_perusahaan_yang_tercatat_di_Bursa_Efek_Indonesia"
+        class="link"
+        >Wikipedia</a
+      >
+      (CC BY-SA 4.0) dan berita IPO.
+      <template v-if="!allStocks.verified || !isCalendarVerified">
+        Daftar ini, jam bursa, dan hari liburnya belum diverifikasi ke idx.co.id.
+      </template>
+    </p>
   </div>
+  <TermTips class="mt-2" :names="['ihsg', 'lq45', 'lot', 'volume', 'rsi']" />
 </template>

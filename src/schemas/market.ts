@@ -48,6 +48,18 @@ export const marketDataSchema = z.object({
   corporateActions: z.array(corporateActionSchema),
 })
 
+// One line of the full stock list: enough for a price and a trend, without the daily candles.
+export const quoteSchema = z.object({
+  code: stockCodeSchema,
+  name: z.string(),
+  date: z.iso.date(),
+  isProvisional: z.boolean(),
+  volume: z.number().nonnegative(),
+  closes: z.array(priceSchema).min(1),
+})
+
+export const quoteListSchema = z.array(quoteSchema).min(1)
+
 export const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 })
@@ -55,3 +67,4 @@ export const apiErrorSchema = z.object({
 export type Candle = z.infer<typeof candleSchema>
 export type CorporateAction = z.infer<typeof corporateActionSchema>
 export type MarketData = z.infer<typeof marketDataSchema>
+export type Quote = z.infer<typeof quoteSchema>

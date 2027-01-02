@@ -24,7 +24,7 @@ export const useWatchlistStore = defineStore('watchlist', () => {
       error.value = null
     } catch {
       error.value =
-        'Perubahan watchlist tidak bisa disimpan di browser ini, jadi hilang setelah halaman ditutup.'
+        'Perubahan favorit tidak bisa disimpan di browser ini, jadi hilang setelah halaman ditutup.'
     }
   }
 

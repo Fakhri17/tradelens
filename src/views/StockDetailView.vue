@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { RouterLink } from 'vue-router'
 
 import PriceChart from '@/components/PriceChart.vue'
 import PriceStatus from '@/components/PriceStatus.vue'
@@ -10,8 +11,10 @@ import { useNow } from '@/composables/useNow'
 import { useStrategyQuery } from '@/composables/useStrategyQuery'
 import { theme } from '@/composables/useTheme'
 import { isCalendarVerified } from '@/config/exchange'
+import { getSector } from '@/config/stocks'
 import { strategyLabels } from '@/config/strategies'
 import { getClosedCandles } from '@/core/market/dataStatus'
+import { summarizeStock } from '@/core/screener/stockList'
 import {
   computeStrategyIndicators,
   getIndicatorPeriods,
@@ -20,7 +23,15 @@ import {
 } from '@/core/strategies/strategies'
 import { useMarketStore } from '@/stores/market'
 import { useSettingsStore } from '@/stores/settings'
-import { formatDate, formatDateTime, formatNumber, formatRupiah } from '@/utils/format'
+import {
+  formatCompany,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatRupiah,
+  formatRupiahWords,
+  formatSignedPercent,
+} from '@/utils/format'
 
 const { code } = defineProps<{ code: string }>()
 
@@ -70,6 +81,36 @@ const signalDates = computed(() => {
   return [...dates, current.candle.date]
 })
 
+const facts = computed(() => {
+  if (!data.value) return []
+  const { swing } = settings.value
+  const summary = summarizeStock(data.value, swing, now.value)
+  const { trend, relativeVolume, monthChange, lotPrice } = summary
+  const averages = `rata-rata ${swing.emaFast} dan ${swing.emaSlow} hari`
+  const trends = {
+    up: { value: 'Naik', hint: `harga di atas ${averages}` },
+    down: { value: 'Turun', hint: `harga di bawah ${averages}` },
+    flat: { value: 'Mendatar', hint: 'belum jelas mau naik atau turun' },
+  }
+  return [
+    {
+      label: 'Arah harga',
+      ...(trend ? trends[trend] : { value: 'Belum terbaca', hint: 'riwayat harganya kurang' }),
+    },
+    {
+      label: 'Keramaian',
+      value: relativeVolume === null ? 'Belum ada' : `${formatNumber(relativeVolume)} kali`,
+      hint: `dari volume rata-rata ${swing.volumePeriod} hari`,
+    },
+    {
+      label: 'Sebulan terakhir',
+      value: monthChange === null ? 'Belum ada' : formatSignedPercent(monthChange),
+      hint: 'dihitung dari 20 hari bursa',
+    },
+    { label: 'Modal buat 1 lot', value: formatRupiahWords(lotPrice), hint: '100 lembar saham' },
+  ]
+})
+
 watch(
   () => code,
   (value) => market.load(value),
@@ -79,12 +120,21 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'dashboard' }" class="mb-2 inline-flex min-h-11 items-center link">
+    Kembali ke daftar saham
+  </RouterLink>
+
   <div v-if="data && lastCandle">
-    <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+    <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
       <div>
-        <h1 class="text-2xl font-bold">{{ data.code }}</h1>
-        <p class="text-muted">{{ data.name }}</p>
-        <p class="mt-4 text-5xl font-bold tracking-tight">{{ formatRupiah(lastCandle.close) }}</p>
+        <h1 class="text-2xl font-extrabold tracking-tight">{{ data.code }}</h1>
+        <p class="text-muted">
+          {{ formatCompany(data.name)
+          }}<template v-if="getSector(data.code)">, {{ getSector(data.code) }}</template>
+        </p>
+        <p class="mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">
+          {{ formatRupiah(lastCandle.close) }}
+        </p>
         <PriceStatus
           class="mt-2"
           :data="data"
@@ -92,15 +142,15 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
           :max-delay-minutes="settings.general.maxDelayMinutes"
         />
       </div>
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div class="flex flex-wrap items-center gap-2">
         <WatchlistButton :code="data.code" />
         <button
           type="button"
           :disabled="isLoading"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong disabled:border-line disabled:bg-transparent disabled:text-muted"
+          class="btn-outline"
           @click="market.load(code, { refresh: true })"
         >
-          {{ isLoading ? 'Memuat ulang' : 'Muat ulang data' }}
+          {{ isLoading ? 'Mengambil harga' : 'Perbarui harga' }}
         </button>
       </div>
     </div>
@@ -109,10 +159,20 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
       {{ error }} Angka di halaman ini masih dari pengambilan sebelumnya.
     </p>
 
+    <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 md:grid-cols-4">
+      <div v-for="{ label, value, hint } in facts" :key="label">
+        <dt class="text-sm text-muted">{{ label }}</dt>
+        <dd>
+          <span class="text-lg font-bold">{{ value }}</span>
+          <span class="block text-sm text-muted">{{ hint }}</span>
+        </dd>
+      </div>
+    </dl>
+
     <StrategySignal
       v-if="signal"
       v-model:strategy="strategy"
-      class="mt-10"
+      class="mt-6"
       :code="data.code"
       :signal="signal"
       :settings="settings"
@@ -120,8 +180,8 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
       :now="now"
     />
 
-    <section class="mt-10" aria-labelledby="chart-title">
-      <h2 id="chart-title" class="mb-3 text-lg font-bold">Harga harian</h2>
+    <section class="mt-8" aria-labelledby="chart-title">
+      <h2 id="chart-title" class="mb-3 text-xl font-bold">Grafik harga harian</h2>
       <PriceChart
         :key="theme"
         :candles="data.candles"
@@ -135,108 +195,118 @@ watch(needsIndex, (isNeeded) => isNeeded && market.loadIndex(), { immediate: tru
       />
     </section>
 
-    <details class="mt-6 border-y border-line">
-      <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
-        Lihat {{ recentCandles.length }} hari bursa terakhir dalam tabel
-      </summary>
-      <div class="overflow-x-auto pb-4" tabindex="0" role="region" aria-label="Tabel harga harian">
-        <table class="w-full min-w-2xl text-right">
-          <thead class="text-sm text-muted">
-            <tr class="border-b border-line">
-              <th scope="col" class="py-2 text-left font-normal">Tanggal</th>
-              <th scope="col" class="py-2 font-normal">Buka</th>
-              <th scope="col" class="py-2 font-normal">Tertinggi</th>
-              <th scope="col" class="py-2 font-normal">Terendah</th>
-              <th scope="col" class="py-2 font-normal">Tutup</th>
-              <th scope="col" class="py-2 font-normal">Tutup disesuaikan</th>
-              <th scope="col" class="py-2 font-normal">Volume</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="candle in recentCandles" :key="candle.date" class="border-b border-line">
-              <th scope="row" class="py-2 text-left font-normal">{{ formatDate(candle.date) }}</th>
-              <td>{{ formatNumber(candle.open) }}</td>
-              <td>{{ formatNumber(candle.high) }}</td>
-              <td>{{ formatNumber(candle.low) }}</td>
-              <td class="font-semibold">{{ formatNumber(candle.close) }}</td>
-              <td>{{ candle.adjClose === null ? 'Tidak ada' : formatNumber(candle.adjClose) }}</td>
-              <td>{{ formatNumber(candle.volume) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </details>
+    <div class="mt-8 border-t border-line">
+      <details class="border-b border-line">
+        <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
+          Harga {{ recentCandles.length }} hari bursa terakhir
+        </summary>
+        <div
+          class="overflow-x-auto pb-4"
+          tabindex="0"
+          role="region"
+          aria-label="Tabel harga harian"
+        >
+          <table class="w-full min-w-2xl text-right">
+            <thead class="text-sm text-muted">
+              <tr class="border-b border-line">
+                <th scope="col" class="py-2 text-left font-normal">Tanggal</th>
+                <th scope="col" class="py-2 font-normal">Buka</th>
+                <th scope="col" class="py-2 font-normal">Tertinggi</th>
+                <th scope="col" class="py-2 font-normal">Terendah</th>
+                <th scope="col" class="py-2 font-normal">Tutup</th>
+                <th scope="col" class="py-2 font-normal">Disesuaikan dividen</th>
+                <th scope="col" class="py-2 font-normal">Volume</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="candle in recentCandles" :key="candle.date" class="border-b border-line">
+                <th scope="row" class="py-2 text-left font-normal">
+                  {{ formatDate(candle.date) }}
+                </th>
+                <td>{{ formatNumber(candle.open) }}</td>
+                <td>{{ formatNumber(candle.high) }}</td>
+                <td>{{ formatNumber(candle.low) }}</td>
+                <td class="font-semibold">{{ formatNumber(candle.close) }}</td>
+                <td>
+                  {{ candle.adjClose === null ? 'Tidak ada' : formatNumber(candle.adjClose) }}
+                </td>
+                <td>{{ formatNumber(candle.volume) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
 
-    <div class="mt-10 grid gap-10 md:grid-cols-[3fr_2fr]">
-      <section aria-labelledby="source-title">
-        <h2 id="source-title" class="text-lg font-bold">Asal data</h2>
-        <dl class="mt-2">
+      <details class="border-b border-line">
+        <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
+          Dividen dan pemecahan saham, 2 tahun terakhir
+        </summary>
+        <div class="max-w-2xl pb-4">
+          <ul v-if="data.corporateActions.length">
+            <li
+              v-for="action in data.corporateActions"
+              :key="`${action.type}-${action.date}`"
+              class="flex justify-between gap-4 border-b border-line py-2"
+            >
+              <span class="text-muted">{{ formatDate(action.date) }}</span>
+              <span v-if="action.type === 'dividend'">
+                Dividen {{ formatRupiah(action.amount) }} per lembar
+              </span>
+              <span v-else>Dipecah (split) {{ action.numerator }}:{{ action.denominator }}</span>
+            </li>
+          </ul>
+          <p v-else>{{ data.source }} tidak mencatat dividen atau pemecahan saham.</p>
+          <p class="mt-3 text-sm text-muted">
+            Harga sebelum pemecahan sudah disesuaikan oleh {{ data.source }}, jadi bisa berbeda dari
+            harga transaksi waktu itu.
+          </p>
+        </div>
+      </details>
+
+      <details class="border-b border-line">
+        <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
+          Dari mana datanya
+        </summary>
+        <dl class="max-w-2xl pb-4">
           <div class="flex justify-between gap-4 border-b border-line py-2">
             <dt class="text-muted">Sumber</dt>
-            <dd class="text-right">{{ data.source }}, tidak resmi dan bisa tertunda</dd>
+            <dd class="text-right">{{ data.source }}, tidak resmi dan bisa terlambat</dd>
           </div>
           <div class="flex justify-between gap-4 border-b border-line py-2">
-            <dt class="text-muted">Waktu data</dt>
+            <dt class="text-muted">Harga terakhir dari</dt>
             <dd class="text-right">{{ formatDateTime(data.marketTime) }}</dd>
           </div>
           <div class="flex justify-between gap-4 border-b border-line py-2">
-            <dt class="text-muted">Terakhir diambil</dt>
+            <dt class="text-muted">Diambil</dt>
             <dd class="text-right">{{ formatDateTime(data.fetchedAt) }}</dd>
           </div>
           <div class="flex justify-between gap-4 border-b border-line py-2">
-            <dt class="text-muted">Hari bursa terbaca</dt>
+            <dt class="text-muted">Hari bursa yang terbaca</dt>
             <dd class="text-right">
-              {{ data.candles.length }} hari, {{ data.skippedCandles }} dilewati karena tidak valid
+              {{ data.candles.length }} hari, {{ data.skippedCandles }} dilewati karena datanya
+              rusak
             </dd>
           </div>
           <div
             v-if="!isCalendarVerified"
             class="flex justify-between gap-4 border-b border-line py-2"
           >
-            <dt class="text-muted">Jam dan libur bursa</dt>
-            <dd class="text-right">BELUM DIVERIFIKASI ke idx.co.id</dd>
+            <dt class="text-muted">Jam dan hari libur bursa</dt>
+            <dd class="text-right">belum diverifikasi ke idx.co.id</dd>
           </div>
         </dl>
-      </section>
-
-      <section aria-labelledby="action-title">
-        <h2 id="action-title" class="text-lg font-bold">Dividen dan split, 2 tahun terakhir</h2>
-        <ul v-if="data.corporateActions.length" class="mt-2">
-          <li
-            v-for="action in data.corporateActions"
-            :key="`${action.type}-${action.date}`"
-            class="flex justify-between gap-4 border-b border-line py-2"
-          >
-            <span class="text-muted">{{ formatDate(action.date) }}</span>
-            <span v-if="action.type === 'dividend'">
-              Dividen {{ formatRupiah(action.amount) }} per lembar
-            </span>
-            <span v-else>Split {{ action.numerator }}:{{ action.denominator }}</span>
-          </li>
-        </ul>
-        <p v-else class="mt-2">{{ data.source }} tidak mencatat dividen atau split.</p>
-        <p class="mt-3 text-sm text-muted">
-          Harga sebelum split sudah disesuaikan oleh {{ data.source }}, jadi bisa berbeda dari harga
-          transaksi saat itu.
-        </p>
-      </section>
+      </details>
     </div>
   </div>
 
   <div v-else-if="error" role="alert">
-    <h1 class="text-2xl font-bold">Data {{ code }} belum bisa ditampilkan</h1>
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ code }} belum bisa ditampilkan</h1>
     <p class="mt-2 max-w-prose">{{ error }}</p>
-    <button
-      type="button"
-      class="mt-5 h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
-      @click="market.load(code)"
-    >
-      Coba lagi
-    </button>
+    <button type="button" class="mt-5 btn-primary" @click="market.load(code)">Coba lagi</button>
   </div>
 
   <div v-else role="status" class="min-h-[40rem]">
-    <h1 class="text-2xl font-bold">{{ code }}</h1>
-    <p class="mt-2 text-muted">Mengambil harga harian 2 tahun terakhir.</p>
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ code }}</h1>
+    <p class="mt-2 text-muted">Mengambil harga 2 tahun terakhir.</p>
   </div>
 </template>

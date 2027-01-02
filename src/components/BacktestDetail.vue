@@ -16,16 +16,16 @@ import { formatDate, formatNumber, formatSignedPercent, formatSignedRupiah } fro
 const { strategy, result } = defineProps<{ strategy: StrategyName; result: PeriodResult }>()
 
 const exitLabels: Record<ExitReason, string> = {
-  stop: 'Kena stop',
-  target: 'Kena target',
-  time: 'Batas hari',
+  stop: 'Kena batas rugi',
+  target: 'Kena target jual',
+  time: 'Waktunya habis',
   open: 'Belum selesai',
 }
 const skipLabels: Record<SkipReason, string> = {
-  noCandle: 'belum ada harga hari berikutnya di periode ini',
-  suspended: 'tidak ada transaksi pada hari bursa berikutnya',
-  upperLimit: 'harga di batas atas (ARA), order beli dianggap tidak terisi',
-  gapUp: 'dibuka naik melebihi batas gap, order dibatalkan',
+  noCandle: 'periode ini berakhir sebelum hari belinya',
+  suspended: 'besoknya saham ini tidak diperdagangkan',
+  upperLimit: 'harganya mentok di batas atas (ARA), jadi dianggap tidak kebagian',
+  gapUp: 'dibuka naik terlalu tinggi, jadi belinya dibatalkan',
   tooExpensive: 'modal per saham tidak cukup untuk 1 lot',
 }
 
@@ -49,7 +49,7 @@ function formatRange(from: number | null, to: number | null) {
 <template>
   <div>
     <template v-if="result.trades.length">
-      <h3 class="mb-3 font-bold">Kurva modal</h3>
+      <h3 class="mb-3 font-bold">Naik turunnya modal</h3>
       <EquityChart
         :key="theme"
         :name="strategyLabels[strategy].name"
@@ -61,12 +61,14 @@ function formatRange(from: number | null, to: number | null) {
         <MonthlyResults :months="months" />
 
         <section aria-labelledby="distribution-title">
-          <h3 id="distribution-title" class="font-bold">Sebaran hasil per trade</h3>
+          <h3 id="distribution-title" class="font-bold">Untung dan rugi tiap transaksi</h3>
           <table class="mt-2 w-full">
             <thead class="text-sm text-muted">
               <tr class="border-b border-line">
                 <th scope="col" class="py-2 text-left font-normal">Hasil bersih</th>
-                <th scope="col" colspan="2" class="py-2 text-right font-normal">Jumlah trade</th>
+                <th scope="col" colspan="2" class="py-2 text-right font-normal">
+                  Jumlah transaksi
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -93,28 +95,28 @@ function formatRange(from: number | null, to: number | null) {
       </div>
     </template>
     <p v-else>
-      Tidak ada trade yang selesai di periode ini, jadi tidak ada kurva modal. Coba uji semua LQ45
-      untuk mendapat lebih banyak sinyal.
+      Tidak ada transaksi yang selesai di periode ini, jadi belum ada yang bisa digambar. Coba uji
+      semua LQ45 supaya sinyalnya lebih banyak.
     </p>
 
     <details v-if="history.length" class="mt-8 border-y border-line">
       <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">
-        Lihat riwayat {{ history.length }} trade
+        Lihat {{ history.length }} transaksinya
       </summary>
-      <div class="overflow-x-auto pb-4" tabindex="0" role="region" aria-label="Riwayat trade">
+      <div class="overflow-x-auto pb-4" tabindex="0" role="region" aria-label="Daftar transaksi">
         <table class="w-full min-w-4xl text-right">
           <thead class="text-sm text-muted">
             <tr class="border-b border-line">
               <th scope="col" class="py-2 text-left font-normal">Saham</th>
               <th scope="col" class="py-2 font-normal">Tanggal beli</th>
               <th scope="col" class="py-2 font-normal">Harga beli</th>
-              <th scope="col" class="py-2 font-normal">Stop</th>
-              <th scope="col" class="py-2 font-normal">Target</th>
+              <th scope="col" class="py-2 font-normal">Batas rugi</th>
+              <th scope="col" class="py-2 font-normal">Target jual</th>
               <th scope="col" class="py-2 font-normal">Tanggal jual</th>
               <th scope="col" class="py-2 font-normal">Harga jual</th>
               <th scope="col" class="py-2 font-normal">Lot</th>
               <th scope="col" class="py-2 font-normal">Alasan jual</th>
-              <th scope="col" class="py-2 font-normal">Laba bersih</th>
+              <th scope="col" class="py-2 font-normal">Hasil bersih</th>
             </tr>
           </thead>
           <tbody>
@@ -146,8 +148,8 @@ function formatRange(from: number | null, to: number | null) {
     </details>
 
     <p v-if="result.openTrades.length" class="mt-4">
-      {{ result.openTrades.length }} trade belum selesai saat periode berakhir, jadi tidak dihitung
-      di hasil mana pun: {{ result.openTrades.map(({ code }) => code).join(', ') }}.
+      {{ result.openTrades.length }} transaksi belum selesai saat periodenya berakhir, jadi tidak
+      dihitung di mana pun: {{ result.openTrades.map(({ code }) => code).join(', ') }}.
     </p>
     <details v-if="result.skipped.length" class="mt-4 border-y border-line">
       <summary class="py-3 font-semibold text-accent hover:underline active:text-accent-strong">

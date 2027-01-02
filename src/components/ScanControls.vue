@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useScreenerStore } from '@/stores/screener'
 
 const { codes } = defineProps<{ codes: string[] }>()
+const emit = defineEmits<{ refresh: [] }>()
 
 const store = useScreenerStore()
 const { failures, progress } = storeToRefs(store)
@@ -15,50 +16,49 @@ const failedCodes = computed(() => {
   return codes.filter((code) => failed.has(code))
 })
 
+function refresh() {
+  emit('refresh')
+  return store.scan(codes, { refresh: isScanned.value })
+}
+
 store.scan(codes)
 onBeforeUnmount(store.cancel)
 </script>
 
 <template>
   <div>
-    <div class="min-h-19">
-      <div v-if="progress">
+    <div class="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+      <slot v-if="!progress"></slot>
+      <template v-if="progress">
         <label for="scan-progress">
-          Mengambil harga, {{ progress.done }} dari {{ progress.total }} saham selesai.
+          Mengecek {{ progress.done }} dari {{ progress.total }} saham
         </label>
-        <div class="mt-2 flex flex-wrap items-center gap-4">
-          <progress
-            id="scan-progress"
-            :value="progress.done"
-            :max="progress.total"
-            class="h-3 w-64 max-w-full accent-accent"
-          ></progress>
-          <button
-            type="button"
-            class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-            @click="store.cancel"
-          >
-            Batalkan
-          </button>
-        </div>
-      </div>
-      <button
-        v-else
-        type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-        @click="store.scan(codes, { refresh: isScanned })"
-      >
-        {{ isScanned ? 'Muat ulang data' : `Periksa ${codes.length} saham` }}
+        <progress
+          id="scan-progress"
+          :value="progress.done"
+          :max="progress.total"
+          class="h-2 w-32 accent-accent sm:w-48"
+        ></progress>
+        <button type="button" class="min-h-11 link" @click="store.cancel">Batalkan</button>
+      </template>
+      <button v-else type="button" class="min-h-11 link" @click="refresh">
+        {{ isScanned ? 'Perbarui harga' : 'Ambil harga lagi' }}
       </button>
     </div>
     <p role="status" class="sr-only">
-      {{ progress ? 'Mengambil harga saham.' : isScanned ? 'Pemeriksaan selesai.' : '' }}
+      {{ progress ? 'Mengecek saham.' : isScanned ? 'Selesai mengecek saham.' : '' }}
     </p>
     <template v-if="!progress">
-      <p v-if="!isScanned" class="mt-2">Pemeriksaan dibatalkan, jadi belum ada hasil.</p>
-      <p v-else-if="failedCodes.length" role="alert" class="font-semibold text-down">
-        Data {{ failedCodes.length }} saham gagal diambil: {{ failedCodes.join(', ') }}. Yang data
-        sebelumnya masih berlaku tetap dihitung. Tekan Muat ulang data untuk mencoba lagi.
+      <p v-if="!isScanned" class="mt-1">
+        Pengambilan harga dibatalkan, jadi belum semua saham ada harganya.
+      </p>
+      <p v-else-if="failedCodes.length" role="alert" class="mt-1 font-semibold text-down">
+        {{
+          failedCodes.length === codes.length
+            ? `Harga ${codes.length} saham gagal diambil.`
+            : `Harga ${failedCodes.length} saham gagal diambil: ${failedCodes.join(', ')}.`
+        }}
+        Tekan Perbarui harga untuk coba lagi.
       </p>
     </template>
   </div>

@@ -9,7 +9,7 @@ function sahamApi(): Plugin {
   return {
     name: 'saham-api',
     configureServer(server) {
-      server.middlewares.use('/api/saham', async (req, res, next) => {
+      server.middlewares.use('/api', async (req, res, next) => {
         try {
           const { default: handler } = await server.ssrLoadModule('/netlify/functions/saham.ts')
           const response: Response = await handler(

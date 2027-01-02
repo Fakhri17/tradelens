@@ -1,3 +1,4 @@
+import { toJakartaDate } from '@/core/market/calendar'
 import type { MarketCondition } from '@/core/market/condition'
 
 const LOCALE = 'id-ID'
@@ -45,12 +46,19 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
   timeStyle: 'short',
   timeZone: TIME_ZONE,
 })
+const clock = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short', timeZone: TIME_ZONE })
+const weekday = new Intl.DateTimeFormat(LOCALE, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: TIME_ZONE,
+})
 
 const conditionLabels: Record<MarketCondition, string> = {
-  bullish: 'Bullish',
-  sideways: 'Sideways',
-  bearish: 'Bearish',
-  unknown: 'Tidak diketahui',
+  bullish: 'lagi naik',
+  sideways: 'mendatar',
+  bearish: 'lagi turun',
+  unknown: 'belum diketahui',
 }
 
 export const formatCondition = (condition: MarketCondition) => conditionLabels[condition]
@@ -67,3 +75,13 @@ export const formatMonth = (isoDate: string) => month.format(new Date(isoDate))
 export const formatDate = (isoDate: string) => date.format(new Date(isoDate))
 export const formatDateTime = (isoDateTime: string) =>
   `${dateTime.format(new Date(isoDateTime))} WIB`
+
+export function formatMoment(time: number, now: number) {
+  const hour = `pukul ${clock.format(time)} WIB`
+  return toJakartaDate(time) === toJakartaDate(now) ? hour : `${weekday.format(time)} ${hour}`
+}
+
+export const formatCompany = (name: string) =>
+  name
+    .replace(/^(Perusahaan Perseroan \(Persero\) )?PT(\. ?| )/i, '')
+    .replace(/( \(Persero\))?,? Tbk\.?$/i, '')

@@ -1,14 +1,27 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/plus-jakarta-sans.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 @theme static {
-  --color-paper: #f5f7f4;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f3f6f1;
   --color-surface: #ffffff;
+  --color-soft: #e1eee4;
   --color-ink: #15211b;
   --color-muted: #536058;
   --color-line: #d5dcd6;
   --color-accent: #14532d;
   --color-accent-strong: #0c3a1f;
   --color-on-accent: #ffffff;
+  --color-hero: #14532d;
+  --color-on-hero: #ffffff;
+  --color-on-hero-muted: #b9d8c5;
   --color-up: #1f7a4d;
   --color-down: #c2413b;
   --color-volume: #84918a;
@@ -18,17 +31,53 @@
   --color-buy-hold: #536058;
 }
 
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-center font-semibold disabled:border-line disabled:bg-transparent disabled:text-muted;
+}
+
+@utility btn-primary {
+  @apply btn border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong active:underline;
+}
+
+@utility btn-outline {
+  @apply btn border-accent text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong;
+}
+
+@utility link {
+  @apply font-semibold text-accent underline underline-offset-4 hover:text-accent-strong active:no-underline;
+}
+
+@utility field {
+  @apply h-11 w-full rounded-lg border border-muted bg-surface px-3;
+}
+
+@utility panel {
+  @apply rounded-2xl border border-line bg-surface p-4 sm:p-6;
+}
+
+@utility hero {
+  @apply rounded-2xl bg-hero p-4 text-on-hero sm:p-7;
+
+  & :focus-visible {
+    outline-color: var(--color-on-hero);
+  }
+}
+
 @layer base {
   :root[data-theme='dark'] {
     color-scheme: dark;
     --color-paper: #0f1613;
     --color-surface: #17201b;
+    --color-soft: #21382b;
     --color-ink: #e4ebe6;
     --color-muted: #a2afa7;
     --color-line: #33403a;
     --color-accent: #86d3a5;
     --color-accent-strong: #b0e6c6;
     --color-on-accent: #0c2216;
+    --color-hero: #173a28;
+    --color-on-hero: #eaf3ed;
+    --color-on-hero-muted: #a9c6b4;
     --color-up: #5fc78f;
     --color-down: #f2897f;
     --color-volume: #6f7f76;
@@ -36,6 +85,11 @@
     --color-ema-slow: #e4ebe6;
     --color-strategy: #3d8bea;
     --color-buy-hold: #a2afa7;
+  }
+
+  html {
+    /* Keeps a focused element above the bottom navigation on phones. */
+    scroll-padding-bottom: 5rem;
   }
 
   body {

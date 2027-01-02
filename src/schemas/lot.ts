@@ -18,11 +18,11 @@ export const lotInputSchema = z
   })
   .refine(({ entry, stop }) => stop === null || stop < entry, {
     path: ['stop'],
-    message: 'Stop harus di bawah harga beli.',
+    message: 'Batas rugi harus di bawah harga beli.',
   })
   .refine(({ entry, target }) => target === null || target > entry, {
     path: ['target'],
-    message: 'Target harus di atas harga beli.',
+    message: 'Target jual harus di atas harga beli.',
   })
 
 export type LotInput = z.infer<typeof lotInputSchema>

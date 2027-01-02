@@ -27,11 +27,11 @@ const readout = computed(() => {
     { label: 'Tanggal', value: formatDate(point.date) },
     { label: name, value: formatSignedPercent(point.netReturn), line: 'bg-strategy' },
     {
-      label: 'Beli dan tahan',
+      label: 'Beli lalu diamkan',
       value: comparison ? formatSignedPercent(comparison.netReturn) : 'Tidak ada',
       line: 'bg-buy-hold',
     },
-    { label: `Drawdown ${name}`, value: formatSignedPercent(point.drawdownRatio) },
+    { label: 'Turun dari puncak', value: formatSignedPercent(point.drawdownRatio) },
   ]
 })
 
@@ -121,9 +121,9 @@ onBeforeUnmount(() => chart?.remove())
     </dl>
     <div ref="container" class="h-80 bg-surface sm:h-96"></div>
     <figcaption class="mt-2 text-sm text-muted">
-      Panel atas: untung atau rugi bersih dibanding modal, dihitung tiap penutupan. Panel bawah:
-      drawdown, yaitu turunnya modal {{ name }} dari titik tertingginya. Sentuh atau arahkan kursor
-      ke grafik untuk melihat angka hari lain.
+      Bagian atas: untung atau rugi dibanding modal awal, setelah biaya. Bagian bawah: seberapa
+      dalam modal {{ name }} turun dari titik tertingginya. Sentuh grafiknya atau arahkan kursor ke
+      sana untuk melihat hari lain.
     </figcaption>
   </figure>
 </template>

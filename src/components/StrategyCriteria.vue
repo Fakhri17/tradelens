@@ -19,44 +19,45 @@ const rows = computed(() => {
   const { strategy, candle, indicators, previousRsi, marketCondition, criteria } = signal
   const { volumePeriod, volumeMultiplier } = settings[strategy]
   const { minRangePositionPercent } = settings[strategy === 'bsjp' ? 'bsjp' : 'bpjs']
-  const price = strategy === 'bsjp' ? 'Harga sementara' : 'Harga tutup'
-  const fast = `EMA ${getIndicatorPeriods(strategy, settings).emaFast}`
-  const slow = `EMA ${swing.emaSlow}`
-  const close = formatNumber(candle.close)
+  const fast = `rata-rata ${getIndicatorPeriods(strategy, settings).emaFast} hari`
+  const slow = `rata-rata ${swing.emaSlow} hari`
+  const close = `harga ${formatNumber(candle.close)}`
   const emaFast = `${fast} ${formatNumber(indicators.emaFast ?? 0)}`
+  const emaSlow = `${slow} ${formatNumber(indicators.emaSlow ?? 0)}`
+  const minPosition = `${formatNumber(minRangePositionPercent)}%`
   const { rangePosition } = indicators
 
   const texts: Record<CriterionName, { label: string; value: string }> = {
-    closeAboveEmaFast: { label: `${price} di atas ${fast}`, value: `${close}, ${emaFast}` },
-    closeAboveEmaSlow: {
-      label: `${price} di atas ${slow}`,
-      value: `${close}, ${slow} ${formatNumber(indicators.emaSlow ?? 0)}`,
+    closeAboveEmaFast: { label: `Harga di atas ${fast}`, value: `${close}, ${emaFast}` },
+    closeAboveEmaSlow: { label: `Harga di atas ${slow}`, value: `${close}, ${emaSlow}` },
+    emaFastAboveEmaSlow: {
+      label: `Tren naik: ${fast} di atas ${slow}`,
+      value: `${emaFast}, ${emaSlow}`,
     },
-    emaFastAboveEmaSlow: { label: `${fast} di atas ${slow}`, value: emaFast },
     rsiCrossover: {
-      label: `RSI ${swing.rsiPeriod} baru naik melewati ${formatNumber(swing.rsiLevel)}`,
-      value: `dari ${formatNumber(previousRsi ?? 0)} ke ${formatNumber(indicators.rsi ?? 0)}`,
+      label: 'Tenaga beli baru menguat',
+      value: `RSI ${swing.rsiPeriod} harus naik melewati ${formatNumber(swing.rsiLevel)}, sekarang dari ${formatNumber(previousRsi ?? 0)} ke ${formatNumber(indicators.rsi ?? 0)}`,
     },
     closeNearHigh: {
-      label: `${price} di posisi minimal ${formatNumber(minRangePositionPercent)}%`,
+      label: 'Harga dekat titik tertinggi hari itu',
       value:
         rangePosition === null
-          ? 'tidak bisa dihitung, harga tidak bergerak hari itu'
-          : `${formatPercent(rangePosition)}, 100% berarti di harga tertinggi hari itu`,
+          ? 'tidak bisa dihitung, harganya tidak bergerak hari itu'
+          : `posisinya ${formatPercent(rangePosition)}, minimal ${minPosition} (100% berarti pas di titik tertinggi)`,
     },
     belowUpperLimit: {
-      label: 'Belum menyentuh batas atas harga (ARA)',
+      label: 'Belum mentok batas naik harian (ARA)',
       value: `harga tertinggi hari itu ${formatNumber(candle.high)}`,
     },
     volumeAboveAverage: {
-      label: `Volume lebih dari ${formatNumber(volumeMultiplier)} kali rata-rata ${volumePeriod} hari`,
-      value: `${formatRatio(indicators.relativeVolume ?? 0)} kali`,
+      label: 'Lebih ramai dari biasanya',
+      value: `volume ${formatRatio(indicators.relativeVolume ?? 0)} kali rata-rata ${volumePeriod} hari, harus lebih dari ${formatNumber(volumeMultiplier)} kali`,
     },
     liquidity: {
-      label: `Nilai transaksi harian minimal Rp ${formatNumber(general.minAverageValueBillion)} miliar`,
-      value: `rata-rata ${formatRupiahWords(indicators.averageValue ?? 0)}`,
+      label: 'Gampang dijual lagi',
+      value: `transaksi rata-rata ${formatRupiahWords(indicators.averageValue ?? 0)} per hari, minimal Rp ${formatNumber(general.minAverageValueBillion)} miliar`,
     },
-    market: { label: 'IHSG tidak sedang Bearish', value: formatCondition(marketCondition) },
+    market: { label: 'IHSG tidak lagi turun', value: formatCondition(marketCondition) },
   }
   return (Object.keys(criteria) as CriterionName[]).map((name) => ({
     ...texts[name],
@@ -66,18 +67,18 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <ul class="border-t border-line">
+  <ul class="max-w-3xl">
     <li
       v-for="row in rows"
       :key="row.label"
-      class="flex items-baseline justify-between gap-4 border-b border-line py-2"
+      class="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-b-0"
     >
       <span>
         {{ row.label }}
         <span class="block text-sm text-muted">{{ row.value }}</span>
       </span>
-      <span class="font-semibold" :class="row.passed ? 'text-up' : 'text-down'">
-        {{ row.passed ? 'Lolos' : 'Gagal' }}
+      <span class="shrink-0 text-sm" :class="row.passed ? 'font-semibold text-up' : 'text-muted'">
+        {{ row.passed ? 'Terpenuhi' : 'Belum' }}
       </span>
     </li>
   </ul>

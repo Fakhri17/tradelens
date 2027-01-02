@@ -47,7 +47,7 @@ export async function loadMarketData(code: string, { refresh = false } = {}): Pr
 
 export async function loadMarketDataBatch(
   codes: string[],
-  onProgress: (done: number) => void,
+  onProgress: (done: number, data: MarketData | undefined) => void,
   isCancelled: () => boolean,
   options?: { refresh: boolean },
 ): Promise<{ datasets: MarketData[]; failures: LoadFailure[] }> {
@@ -63,7 +63,7 @@ export async function loadMarketDataBatch(
       } catch (error) {
         failures.push({ code, message: error instanceof Error ? error.message : String(error) })
       }
-      onProgress(loaded.size + failures.length)
+      onProgress(loaded.size + failures.length, loaded.get(code))
     }
   }
 

@@ -17,33 +17,37 @@ const { emaFast, emaSlow, change } = conditionPeriods
 
 <template>
   <section aria-labelledby="market-title">
-    <h2 id="market-title" class="text-lg font-bold">
-      IHSG: {{ formatCondition(current?.condition ?? 'unknown') }}
+    <h2 id="market-title" class="font-bold">
+      {{ current ? 'IHSG' : 'Arah IHSG' }} {{ formatCondition(current?.condition ?? 'unknown') }}
     </h2>
-    <slot></slot>
     <p v-if="current" class="mt-1">
-      Tutup di {{ formatNumber(current.close) }} pada {{ formatDate(date) }}. EMA {{ emaFast }} di
-      {{ formatNumber(current.emaFast) }}, EMA {{ emaSlow }} di {{ formatNumber(current.emaSlow) }},
-      perubahan {{ change }} hari bursa {{ formatSignedPercent(current.change) }}.
+      Ditutup di {{ formatNumber(current.close) }}, {{ formatSignedPercent(current.change) }} dalam
+      {{ change }} hari bursa.
+      {{
+        isFilterActive
+          ? 'Sinyal beli ditahan selama IHSG lagi turun.'
+          : 'Sinyal beli tetap muncul walaupun IHSG lagi turun.'
+      }}
+      Ubah di <RouterLink :to="{ name: 'settings' }" class="link">Pengaturan</RouterLink>.
     </p>
     <p v-else class="mt-1 max-w-prose">
       Data IHSG untuk penutupan {{ formatDate(date) }} belum ada. {{ indexError }}
-      <strong v-if="isFilterActive">Karena filter IHSG aktif, semua sinyal ditolak.</strong>
+      <strong v-if="isFilterActive">
+        Kamu mengatur sinyal ditahan saat IHSG turun, jadi sementara semua sinyal ditahan.
+      </strong>
     </p>
-    <p class="mt-1 max-w-prose text-sm text-muted">
-      Bullish kalau penutupan dan EMA {{ emaFast }} di atas EMA {{ emaSlow }} dan harga naik dalam
-      {{ change }} hari bursa. Bearish kalau ketiganya kebalikannya. Selain itu Sideways.
-      {{
-        isFilterActive
-          ? 'Filter IHSG aktif: sinyal ditolak saat Bearish.'
-          : 'Filter IHSG tidak aktif: sinyal tetap muncul saat Bearish.'
-      }}
-      Ubah di
-      <RouterLink
-        :to="{ name: 'settings' }"
-        class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-        >Pengaturan</RouterLink
-      >.
-    </p>
+    <details class="mt-1 text-sm text-muted">
+      <summary class="py-3 hover:text-ink">Cara menentukan arah IHSG</summary>
+      <p class="max-w-prose pb-2">
+        Disebut lagi naik kalau tiga hal ini terjadi: harga penutupan di atas rata-rata
+        {{ emaSlow }} hari, rata-rata {{ emaFast }} hari juga di atasnya, dan harganya naik dalam
+        {{ change }} hari bursa. Disebut lagi turun kalau ketiganya kebalikannya. Selain itu
+        mendatar.
+        <template v-if="current">
+          Sekarang rata-rata {{ emaFast }} hari {{ formatNumber(current.emaFast) }} dan rata-rata
+          {{ emaSlow }} hari {{ formatNumber(current.emaSlow) }}.
+        </template>
+      </p>
+    </details>
   </section>
 </template>

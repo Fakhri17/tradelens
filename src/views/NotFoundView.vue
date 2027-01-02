@@ -3,14 +3,9 @@ import { RouterLink } from 'vue-router'
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Halaman tidak ditemukan</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight">Halamannya tidak ada</h1>
   <p class="mt-2 max-w-prose">
-    Kode saham harus 4 huruf. Ketik kodenya di kolom atas, atau
-    <RouterLink
-      :to="{ name: 'stock', params: { kode: 'BBCA' } }"
-      class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-    >
-      buka contoh saham BBCA</RouterLink
-    >.
+    Mungkin alamatnya salah ketik. Kode saham selalu 4 huruf, contohnya BBCA.
   </p>
+  <RouterLink :to="{ name: 'dashboard' }" class="mt-5 btn-primary">Buka daftar saham</RouterLink>
 </template>

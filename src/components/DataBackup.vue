@@ -20,7 +20,7 @@ const message = ref('')
 const error = ref('')
 
 function describe({ journal, watchlist, backtests }: Backup) {
-  return `${journal.length} catatan jurnal, ${watchlist.length} saham watchlist, dan ${backtests.length} riwayat uji data akhir`
+  return `${journal.length} catatan jurnal, ${watchlist.length} saham favorit, dan ${backtests.length} riwayat uji akhir`
 }
 
 async function download() {
@@ -53,7 +53,7 @@ async function choose(event: Event) {
     chosen.value = { backup, current: (await createBackup()).backup }
   } catch {
     error.value =
-      'File ini bukan cadangan TradeLens yang utuh, jadi tidak dipakai. Data Anda tidak berubah.'
+      'File ini bukan cadangan TradeLens yang utuh, jadi tidak dipakai. Datamu tidak berubah.'
   }
 }
 
@@ -66,26 +66,20 @@ async function restore() {
     message.value = `Data dipulihkan: ${describe(backup)}, beserta pengaturan.`
     chosen.value = null
   } catch {
-    error.value = 'Cadangan tidak bisa dipulihkan. Data Anda tidak berubah.'
+    error.value = 'Cadangan tidak bisa dipulihkan. Datamu tidak berubah.'
   }
 }
 </script>
 
 <template>
   <section id="cadangan" class="max-w-2xl" aria-labelledby="backup-title">
-    <h2 id="backup-title" class="text-lg font-bold">Cadangan data</h2>
+    <h2 id="backup-title" class="text-xl font-bold">Cadangan data</h2>
     <p class="mt-1 max-w-prose">
-      Jurnal, watchlist, pengaturan, dan riwayat uji data akhir hanya ada di browser ini, dan hilang
-      kalau data browser dihapus. Simpan cadangannya di tempat lain.
+      Jurnal, favorit, pengaturan, dan riwayat uji akhir cuma ada di browser ini. Kalau data
+      browsernya dihapus, semuanya ikut hilang, jadi simpan cadangannya di tempat lain.
     </p>
 
-    <button
-      type="button"
-      class="mt-4 h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-      @click="download"
-    >
-      Unduh cadangan
-    </button>
+    <button type="button" class="mt-4 btn-outline" @click="download">Unduh cadangan</button>
 
     <div class="mt-6">
       <label for="backup-file" class="block font-semibold">Pulihkan dari file cadangan</label>
@@ -93,34 +87,22 @@ async function restore() {
         id="backup-file"
         type="file"
         accept="application/json,.json"
-        class="mt-1 block min-h-11 max-w-full py-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded file:border file:border-accent file:bg-transparent file:px-4 file:font-semibold file:text-accent hover:file:bg-accent hover:file:text-on-accent"
+        class="mt-1 block min-h-11 max-w-full py-2 file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border file:border-accent file:bg-transparent file:px-4 file:font-semibold file:text-accent hover:file:bg-accent hover:file:text-on-accent"
         @change="choose"
       />
     </div>
 
-    <div v-if="chosen" role="alert" class="mt-4 border-y border-line py-4">
+    <div v-if="chosen" role="alert" class="mt-4 panel">
       <p>
         File dari {{ formatDateTime(chosen.backup.exportedAt) }}: {{ describe(chosen.backup) }}.
       </p>
       <p class="mt-2">
-        <strong>Semua data sekarang akan diganti dan tidak bisa dikembalikan</strong>, termasuk
-        pengaturan: {{ describe(chosen.current) }}.
+        <strong>Semua datamu yang sekarang akan diganti dan tidak bisa dikembalikan</strong>,
+        termasuk pengaturan: {{ describe(chosen.current) }}.
       </p>
       <div class="mt-4 flex flex-wrap gap-3">
-        <button
-          type="button"
-          class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
-          @click="restore"
-        >
-          Ganti data sekarang
-        </button>
-        <button
-          type="button"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-          @click="chosen = null"
-        >
-          Batal
-        </button>
+        <button type="button" class="btn-primary" @click="restore">Ganti data sekarang</button>
+        <button type="button" class="btn-outline" @click="chosen = null">Batal</button>
       </div>
     </div>
 

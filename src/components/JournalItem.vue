@@ -26,21 +26,20 @@ const formatTime = (time: string) => formatDateTime(`${time}+07:00`)
 const formatPlan = (price: number | null) => (price === null ? 'Tidak diisi' : formatRupiah(price))
 
 const details = computed(() => [
-  { label: 'Modal, termasuk fee beli', value: formatRupiah(getCapital(entry)) },
-  { label: 'Fee beli', value: formatRupiah(entry.buyFee) },
+  { label: 'Uang yang dipakai, termasuk biaya', value: formatRupiah(getCapital(entry)) },
+  { label: 'Biaya beli', value: formatRupiah(entry.buyFee) },
   ...(entry.exit && result.value
     ? [
-        { label: 'Fee jual', value: formatRupiah(entry.exit.fee) },
-        { label: 'Laba kotor', value: formatSignedRupiah(result.value.grossProfit) },
+        { label: 'Biaya jual', value: formatRupiah(entry.exit.fee) },
+        { label: 'Hasil sebelum biaya', value: formatSignedRupiah(result.value.grossProfit) },
         { label: 'Lama ditahan', value: `${result.value.days} hari bursa` },
       ]
     : []),
-  { label: 'Stop rencana', value: formatPlan(entry.stop) },
-  { label: 'Target rencana', value: formatPlan(entry.target) },
+  { label: 'Batas rugi', value: formatPlan(entry.stop) },
+  { label: 'Target jual', value: formatPlan(entry.target) },
 ])
 
-const linkClass =
-  'h-11 font-semibold text-accent underline hover:text-accent-strong active:no-underline'
+const linkClass = 'min-h-11 link'
 </script>
 
 <template>
@@ -49,7 +48,7 @@ const linkClass =
       <div>
         <RouterLink
           :to="{ name: 'stock', params: { kode: entry.code }, query: { strategi: entry.strategy } }"
-          class="inline-flex min-h-11 items-center text-lg font-bold text-accent underline hover:text-accent-strong active:no-underline md:min-h-0"
+          class="inline-flex min-h-11 items-center link text-lg md:min-h-0"
         >
           {{ entry.code }}
         </RouterLink>

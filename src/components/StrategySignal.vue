@@ -30,9 +30,9 @@ const { code, signal, settings, candleCount, now } = defineProps<{
 const strategy = defineModel<StrategyName>('strategy', { required: true })
 
 const statusLabels = {
-  met: 'Memenuhi kriteria',
-  watch: 'Layak dipantau',
-  unmet: 'Tidak memenuhi kriteria',
+  met: 'Cocok',
+  watch: 'Hampir cocok',
+  unmet: 'Belum cocok',
 }
 
 const criteria = computed(() => ('criteria' in signal ? Object.values(signal.criteria) : []))
@@ -43,14 +43,14 @@ const otherIndicators = computed(() => {
   const { atr, openingGap, rangePosition } = signal.indicators
   const rows = [
     {
-      label: `ATR ${settings.swing.atrPeriod}`,
+      label: 'Gerak harian',
       value: atr === null ? 'Tidak ada' : formatRupiah(atr),
-      hint: 'Rata-rata lebar gerak harga dalam sehari.',
+      hint: `Biasanya harga naik turun selebar ini dalam sehari (ATR ${settings.swing.atrPeriod}).`,
     },
     {
-      label: 'Gap pembukaan',
+      label: 'Lompatan waktu dibuka',
       value: openingGap === null ? 'Tidak ada' : formatSignedPercent(openingGap),
-      hint: 'Selisih harga buka dengan penutupan hari sebelumnya.',
+      hint: 'Selisih harga buka dengan penutupan hari sebelumnya (gap).',
     },
     {
       label: 'Posisi penutupan',
@@ -63,31 +63,34 @@ const otherIndicators = computed(() => {
 </script>
 
 <template>
-  <section aria-labelledby="signal-title">
-    <h2 id="signal-title" class="text-lg font-bold">Sinyal {{ strategyLabels[strategy].name }}</h2>
-    <StrategyPicker v-model="strategy" class="mt-1" />
+  <section class="panel" aria-labelledby="signal-title">
+    <h2 id="signal-title" class="mb-3 text-xl font-bold">Sudah waktunya beli {{ code }}?</h2>
+    <StrategyPicker v-model="strategy" />
 
-    <p v-if="signal.status === 'stale'" class="mt-1">
-      Data basi, jadi sinyal tidak dihitung. Muat ulang data dulu.
+    <p v-if="signal.status === 'stale'" class="mt-4">
+      Harganya masih yang lama, jadi belum bisa dijawab. Coba perbarui harganya. Kalau tetap sama,
+      mungkin sahamnya lagi berhenti diperdagangkan.
     </p>
-    <p v-else-if="signal.status === 'insufficient'" class="mt-1">
-      Data tidak mencukupi. Butuh minimal {{ getMinimumCandles(strategy, settings) }} hari bursa
-      yang ada transaksinya, baru tersedia {{ candleCount }}.
+    <p v-else-if="signal.status === 'insufficient'" class="mt-4">
+      Riwayatnya kurang. Butuh minimal {{ getMinimumCandles(strategy, settings) }} hari bursa yang
+      ada transaksinya, baru ada {{ candleCount }}.
     </p>
-    <BsjpSchedule v-else-if="signal.status === 'closed'" class="mt-1" :settings :now />
-    <p v-else-if="signal.status === 'delayed'" class="mt-1 max-w-prose">
-      Data terlambat lebih dari {{ settings.general.maxDelayMinutes }} menit, jadi sinyal BSJP tidak
-      dihitung. Muat ulang data, atau tunggu sumbernya memperbarui harga.
+    <BsjpSchedule v-else-if="signal.status === 'closed'" class="mt-4" :settings :now />
+    <p v-else-if="signal.status === 'delayed'" class="mt-4 max-w-prose">
+      Harganya terlambat lebih dari {{ settings.general.maxDelayMinutes }} menit, jadi sinyal BSJP
+      belum bisa dihitung. Coba perbarui harganya sebentar lagi.
     </p>
 
     <template v-if="'criteria' in signal">
-      <p class="mt-1">
-        <strong> {{ statusLabels[signal.status] }}</strong>, {{ passedCount }} dari
-        {{ criteria.length }} syarat lolos pada
+      <p class="mt-4">
+        <strong class="block text-2xl font-extrabold tracking-tight">
+          {{ statusLabels[signal.status] }} buat {{ strategyLabels[strategy].name }}
+        </strong>
+        {{ passedCount }} dari {{ criteria.length }} syarat terpenuhi, dihitung dari
         <template v-if="signal.strategy === 'bsjp'">
-          <strong>DATA SEMENTARA</strong> {{ formatDateTime(signal.marketTime) }}.
+          <strong>harga sementara</strong> {{ formatDateTime(signal.marketTime) }}.
         </template>
-        <template v-else>penutupan {{ formatDate(signal.candle.date) }}.</template>
+        <template v-else>harga penutupan {{ formatDate(signal.candle.date) }}.</template>
       </p>
 
       <TradingPlan
@@ -98,13 +101,17 @@ const otherIndicators = computed(() => {
         :now="now"
       />
 
-      <div class="mt-3 grid gap-x-10 gap-y-6 md:grid-cols-[3fr_2fr]">
-        <StrategyCriteria :signal="signal" :settings="settings" />
-        <dl class="border-t border-line">
+      <StrategyCriteria class="mt-3" :signal="signal" :settings="settings" />
+
+      <details class="mt-2">
+        <summary class="py-2.5 font-semibold text-accent hover:underline">
+          Angka pendukung dan arti istilah
+        </summary>
+        <dl class="max-w-2xl">
           <div
             v-for="indicator in otherIndicators"
             :key="indicator.label"
-            class="flex items-baseline justify-between gap-4 border-b border-line py-2"
+            class="flex items-baseline justify-between gap-4 border-b border-line py-2.5"
           >
             <dt>
               {{ indicator.label }}
@@ -113,23 +120,16 @@ const otherIndicators = computed(() => {
             <dd class="text-right font-semibold whitespace-nowrap">{{ indicator.value }}</dd>
           </div>
         </dl>
-      </div>
-      <TermTips class="mt-2" :names="['ema', 'rsi', 'atr', 'ara', 'ihsg']" />
+        <TermTips class="mt-2" :names="['ema', 'rsi', 'atr', 'ara', 'ihsg']" />
+      </details>
     </template>
 
-    <p class="mt-3 text-sm text-muted">
-      Memenuhi kriteria bukan berarti akan untung. Lihat hasil ujinya di
-      <RouterLink
-        :to="{ name: 'backtest', query: { kode: code, strategi: strategy } }"
-        class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-        >Backtest</RouterLink
-      >
-      atau ubah kriterianya di
-      <RouterLink
-        :to="{ name: 'settings' }"
-        class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-        >Pengaturan</RouterLink
-      >.
+    <p class="mt-3 max-w-prose text-sm text-muted">
+      Cocok bukan berarti pasti untung. Lihat dulu
+      <RouterLink :to="{ name: 'backtest', query: { kode: code, strategi: strategy } }" class="link"
+        >hasil ujinya di {{ code }}</RouterLink
+      >, atau ubah syaratnya di
+      <RouterLink :to="{ name: 'settings' }" class="link">Pengaturan</RouterLink>.
     </p>
   </section>
 </template>

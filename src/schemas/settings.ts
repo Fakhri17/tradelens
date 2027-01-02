@@ -48,7 +48,7 @@ export const settingsSchema = z.object({
     })
     .refine(({ emaFast, emaSlow }) => emaFast < emaSlow, {
       path: ['emaFast'],
-      message: 'Periode EMA cepat harus lebih kecil dari EMA lambat.',
+      message: 'Rata-rata jangka pendek harus lebih kecil dari jangka panjang.',
     })
     .prefault({}),
   bpjs: z

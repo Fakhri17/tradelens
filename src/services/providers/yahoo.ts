@@ -5,16 +5,21 @@ import { INDEX_CODE } from '../../config/stocks'
 import { toJakartaDate } from '../../core/market/calendar'
 import {
   candleSchema,
+  quoteSchema,
   type Candle,
   type CorporateAction,
   type MarketData,
+  type Quote,
 } from '../../schemas/market'
 
 const ATTEMPTS = 3
 const TIMEOUT_MS = 5_000
 const BACKOFF_MS = 400
+const QUOTES_PER_REQUEST = 20
+const SIMULTANEOUS_REQUESTS = 6
 
-type MarketDataErrorCode = 'NOT_FOUND' | 'RATE_LIMITED' | 'TIMEOUT' | 'UPSTREAM_ERROR'
+type MarketDataErrorCode =
+  'NOT_FOUND' | 'NOT_TRADED' | 'RATE_LIMITED' | 'TIMEOUT' | 'UPSTREAM_ERROR'
 
 export class MarketDataError extends Error {
   readonly code: MarketDataErrorCode
@@ -27,6 +32,10 @@ export class MarketDataError extends Error {
 
 const seriesSchema = z.array(z.number().nullable()).default([])
 
+const tradingPeriodSchema = z.object({
+  regular: z.object({ start: z.number(), end: z.number() }),
+})
+
 const chartSchema = z.object({
   chart: z.object({
     result: z
@@ -37,9 +46,7 @@ const chartSchema = z.object({
             currency: z.literal('IDR'),
             longName: z.string().optional(),
             regularMarketTime: z.number(),
-            currentTradingPeriod: z.object({
-              regular: z.object({ start: z.number(), end: z.number() }),
-            }),
+            currentTradingPeriod: tradingPeriodSchema,
           }),
           timestamp: z.array(z.number()).default([]),
           indicators: z.object({
@@ -78,9 +85,36 @@ const chartSchema = z.object({
   }),
 })
 
+const sparkSchema = z.object({ spark: z.object({ result: z.array(z.unknown()) }) })
+
+const sparkStockSchema = z.object({
+  symbol: z.string(),
+  response: z
+    .tuple([
+      z.object({
+        meta: z.object({
+          currency: z.literal('IDR'),
+          longName: z.string().optional(),
+          regularMarketTime: z.number(),
+          regularMarketPrice: z.number(),
+          regularMarketVolume: z.number().default(0),
+          currentTradingPeriod: tradingPeriodSchema,
+        }),
+        timestamp: z.array(z.number()).default([]),
+        indicators: z.object({
+          quote: z.tuple([z.object({ close: seriesSchema })]).rest(z.unknown()),
+        }),
+      }),
+    ])
+    .rest(z.unknown()),
+})
+
 const toSymbol = (code: string) => (code === INDEX_CODE ? '^JKSE' : `${code}.JK`)
 
 const toDate = (seconds: number) => toJakartaDate(seconds * 1000)
+
+const isProvisional = (date: string, { start, end }: { start: number; end: number }, now: number) =>
+  date === toDate(start) && now < end * 1000 + CLOSE_GRACE_MINUTES * 60_000
 
 export function normalizeChart(payload: unknown, code: string, now = Date.now()): MarketData {
   const parsed = chartSchema.safeParse(payload)
@@ -94,9 +128,13 @@ export function normalizeChart(payload: unknown, code: string, now = Date.now())
   const candlesByDate = new Map<string, Candle>()
   let skippedCandles = 0
 
+  // After a stock stops trading, Yahoo keeps repeating its old price for every new day.
+  const lastTradeDate = toDate(meta.regularMarketTime)
   const rows = timestamp
     .map((seconds, index) => ({ seconds, index }))
+    .filter(({ seconds }) => toDate(seconds) <= lastTradeDate)
     .sort((a, b) => a.seconds - b.seconds)
+  if (timestamp.length && !rows.length) throw new MarketDataError('NOT_TRADED')
 
   for (const { seconds, index } of rows) {
     const candle = candleSchema.safeParse({
@@ -130,33 +168,52 @@ export function normalizeChart(payload: unknown, code: string, now = Date.now())
     })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 
-  const session = meta.currentTradingPeriod.regular
-
   return {
     code,
     name: meta.longName ?? code,
     source: 'Yahoo Finance',
     marketTime: new Date(meta.regularMarketTime * 1000).toISOString(),
     fetchedAt: new Date(now).toISOString(),
-    isLastCandleProvisional:
-      lastCandle.date === toDate(session.start) &&
-      now < session.end * 1000 + CLOSE_GRACE_MINUTES * 60_000,
+    isLastCandleProvisional: isProvisional(lastCandle.date, meta.currentTradingPeriod.regular, now),
     skippedCandles,
     candles,
     corporateActions,
   }
 }
 
-async function requestChart(code: string): Promise<unknown> {
-  try {
-    const response = await fetch(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(toSymbol(code))}?range=2y&interval=1d&events=div%7Csplit`,
-      {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
+export function normalizeQuotes(payload: unknown, now = Date.now()): Quote[] {
+  const parsed = sparkSchema.safeParse(payload)
+  if (!parsed.success) throw new MarketDataError('UPSTREAM_ERROR')
+
+  return parsed.data.spark.result.flatMap((item) => {
+    const stock = sparkStockSchema.safeParse(item)
+    if (!stock.success) return []
+
+    const { meta, timestamp, indicators } = stock.data.response[0]
+    const code = stock.data.symbol.replace(/\.JK$/, '')
+    const date = toDate(meta.regularMarketTime)
+    const closes = indicators.quote[0].close.filter(
+      (close, index) => close !== null && toDate(timestamp[index] ?? Infinity) <= date,
     )
+    const quote = quoteSchema.safeParse({
+      code,
+      name: meta.longName ?? code,
+      date,
+      isProvisional: isProvisional(date, meta.currentTradingPeriod.regular, now),
+      volume: meta.regularMarketVolume,
+      closes: closes.length ? closes : [meta.regularMarketPrice],
+    })
+    return quote.success ? [quote.data] : []
+  })
+}
+
+async function requestYahoo(path: string): Promise<unknown> {
+  try {
+    const response = await fetch(`https://query1.finance.yahoo.com/${path}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
     if (response.status === 404) throw new MarketDataError('NOT_FOUND')
     if (response.status === 429) throw new MarketDataError('RATE_LIMITED')
     if (!response.ok) throw new MarketDataError('UPSTREAM_ERROR')
@@ -168,14 +225,41 @@ async function requestChart(code: string): Promise<unknown> {
   }
 }
 
-export async function fetchMarketData(code: string): Promise<MarketData> {
+async function retry<T>(load: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return normalizeChart(await requestChart(code), code)
+      return await load()
     } catch (error) {
-      const isFinal = error instanceof MarketDataError && error.code === 'NOT_FOUND'
+      const isFinal =
+        error instanceof MarketDataError && ['NOT_FOUND', 'NOT_TRADED'].includes(error.code)
       if (isFinal || attempt === ATTEMPTS) throw error
       await new Promise((resolve) => setTimeout(resolve, BACKOFF_MS * 2 ** (attempt - 1)))
     }
   }
+}
+
+export const fetchMarketData = (code: string): Promise<MarketData> =>
+  retry(async () =>
+    normalizeChart(
+      await requestYahoo(
+        `v8/finance/chart/${encodeURIComponent(toSymbol(code))}?range=2y&interval=1d&events=div%7Csplit`,
+      ),
+      code,
+    ),
+  )
+
+export async function fetchQuotes(codes: string[]): Promise<Quote[]> {
+  const symbols = codes.map(toSymbol)
+  const quotes: Quote[] = []
+
+  async function loadNext() {
+    while (symbols.length) {
+      const group = symbols.splice(0, QUOTES_PER_REQUEST).map(encodeURIComponent).join(',')
+      const path = `v7/finance/spark?symbols=${group}&range=1y&interval=1d`
+      quotes.push(...(await retry(async () => normalizeQuotes(await requestYahoo(path)))))
+    }
+  }
+
+  await Promise.all(Array.from({ length: SIMULTANEOUS_REQUESTS }, loadNext))
+  return quotes
 }

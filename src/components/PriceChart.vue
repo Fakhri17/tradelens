@@ -53,8 +53,8 @@ const readout = computed(() => {
     { label: 'Terendah', value: formatNumber(candle.low) },
     { label: 'Tutup', value: formatNumber(candle.close) },
     { label: 'Volume', value: formatCompact(candle.volume) },
-    { label: `EMA ${emaFastPeriod}`, value: show(row.emaFast), line: 'bg-ema-fast' },
-    { label: `EMA ${emaSlowPeriod}`, value: show(row.emaSlow), line: 'bg-ema-slow' },
+    { label: `Rata-rata ${emaFastPeriod}`, value: show(row.emaFast), line: 'bg-ema-fast' },
+    { label: `Rata-rata ${emaSlowPeriod}`, value: show(row.emaSlow), line: 'bg-ema-slow' },
     { label: `RSI ${rsiPeriod}`, value: show(row.rsi), line: 'bg-muted' },
     { label: `Sinyal ${strategyName}`, value: signalDates ? signal : 'Belum dihitung' },
   ]
@@ -188,28 +188,43 @@ onBeforeUnmount(() => chart?.remove())
       </div>
     </dl>
     <div ref="container" class="h-[28rem] bg-surface sm:h-[36rem]"></div>
-    <figcaption class="mt-2 text-sm text-muted">
-      Badan kosong hijau: harga tutup di atas atau sama dengan harga buka. Badan isi merah: tutup di
-      bawah buka. Panel tengah: volume dalam lembar. Panel bawah: RSI, garis putus-putus di
-      {{ formatNumber(rsiLevel) }} adalah level yang dipakai Swing. Sentuh atau arahkan kursor ke
-      grafik untuk melihat angka hari lain.
-    </figcaption>
-    <p class="mt-3 max-w-prose">
+    <p class="mt-3 max-w-prose text-sm text-muted">
+      Sentuh grafiknya atau arahkan kursor ke sana untuk melihat angka di hari lain.
+    </p>
+    <p class="mt-1 max-w-prose">
       <template v-if="!signalDates">
-        Penanda sinyal {{ strategyName }} belum bisa dihitung karena data IHSG belum ada.
+        Tanda sinyal {{ strategyName }} belum bisa dihitung karena data IHSG belum ada.
       </template>
       <template v-else-if="signalDates.length">
         <span
           class="mr-1 inline-block size-2.5 rounded-full bg-accent align-middle"
           aria-hidden="true"
         ></span>
-        Titik di bawah candle menandai {{ signalDates.length }} hari yang memenuhi semua syarat
-        {{ strategyName }}, terakhir {{ formatDate(signalDates.at(-1)!) }}. Titik bukan ajakan
-        membeli, dan tidak menunjukkan untung atau ruginya.
+        Titik di bawah grafik menandai {{ signalDates.length }} hari yang memenuhi semua syarat
+        {{ strategyName }}, terakhir {{ formatDate(signalDates.at(-1)!) }}. Titik ini bukan ajakan
+        beli, dan tidak menunjukkan akhirnya untung atau rugi.
       </template>
       <template v-else>
-        Tidak ada hari di riwayat ini yang memenuhi semua syarat {{ strategyName }}.
+        Di riwayat ini belum pernah ada hari yang memenuhi semua syarat {{ strategyName }}.
       </template>
     </p>
+    <details class="mt-1 max-w-prose text-sm text-muted">
+      <summary class="py-3 hover:text-ink">Cara membaca grafik ini</summary>
+      <ul class="list-disc space-y-1 pb-2 pl-5">
+        <li>
+          Satu batang untuk satu hari. Batang hijau kosong berarti harga tutupnya naik atau sama
+          dengan harga buka, batang merah isi berarti turun.
+        </li>
+        <li>
+          Garis biru adalah rata-rata harga {{ emaFastPeriod }} hari, garis yang satu lagi rata-rata
+          {{ emaSlowPeriod }} hari (EMA).
+        </li>
+        <li>Bagian tengah adalah volume, jumlah lembar saham yang diperdagangkan hari itu.</li>
+        <li>
+          Bagian bawah adalah RSI, tenaga beli dari 0 sampai 100. Garis putus-putus di
+          {{ formatNumber(rsiLevel) }} dipakai oleh Swing.
+        </li>
+      </ul>
+    </details>
   </figure>
 </template>

@@ -76,7 +76,8 @@ Yahoo tidak resmi dan bisa delay. Provider harus mudah diganti.
 - Zona waktu Asia/Jakarta. Tampilkan sumber, waktu data, waktu pembaruan.
 - Bedakan data penutupan, sementara, tertunda, basi, tidak tersedia. Data hari bursa terakhir tidak basi saat libur.
 - Data IHSG untuk kondisi pasar.
-- Universe: LQ45 di satu config dengan tanggal berlaku. Waspadai survivorship bias di backtest.
+- Daftar semua saham: `GET /api/daftar-saham` → `https://query1.finance.yahoo.com/v7/finance/spark` (20 kode per permintaan, hanya harga penutupan setahun).
+- Universe sinyal dan backtest: LQ45 di satu config dengan tanggal berlaku. Waspadai survivorship bias di backtest.
 - Scan maksimal 5 saham bersamaan, ada progress; yang gagal tidak menghentikan lainnya.
 - Di luar scope: Stockbit MCP dan provider tambahan.
 
@@ -142,7 +143,7 @@ Status: Memenuhi Kriteria, Watchlist, Tidak Memenuhi, Data Tidak Mencukupi, Data
 
 Skor 0–100 (tren, momentum, volume, likuiditas, kondisi pasar, kualitas sinyal), bobot transparan dan configurable. Skor bukan probabilitas untung dan tidak boleh mengalahkan filter wajib.
 
-Ada search, sort, filter sektor/skor, watchlist, refresh. Kalau tidak ada kandidat: **NO TRADE**.
+Ada search, sort, filter sektor/skor, watchlist, refresh. Kalau tidak ada kandidat, tampilkan "Belum ada yang cocok" dan jangan dorong pengguna untuk tetap membeli.
 
 ## 10. Backtest
 
@@ -193,7 +194,9 @@ Simbol, strategi, waktu dan harga entry/exit, lot, fee aktual, stop/target renca
 
 ## 13. Halaman
 
-Dashboard (IHSG, status pasar, kandidat, ringkasan), Screener, Detail Saham (candlestick, volume, EMA, RSI, ATR, trading plan, marker sinyal), Backtest, Lot Calculator, Jurnal, Watchlist, Settings.
+Daftar saham (halaman awal: IHSG, status pasar, sinyal, lalu semua saham BEI dengan filter sekali klik; sinyal dan volume rata-rata hanya untuk LQ45 dan favorit), Sinyal beli (screener), Detail Saham (candlestick, volume, EMA, RSI, ATR, trading plan, marker sinyal), Uji strategi (backtest), Hitung lot, Jurnal, Favorit (watchlist), Pengaturan.
+
+Bahasa tampilan: santai dan mudah dipahami, memakai "kamu". Istilah teknis cukup disebut di keterangan, misalnya "turun terdalam (drawdown)".
 
 ## 14. Settings
 

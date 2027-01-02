@@ -19,37 +19,36 @@ const columns = computed(() => [
     name: strategyLabels[strategy].name,
     metrics,
   })),
-  { name: 'Beli dan tahan', metrics: comparison.buyAndHold },
+  { name: 'Beli lalu diamkan', metrics: comparison.buyAndHold },
 ])
 
 const show = (value: number | null, format: (value: number) => string) =>
   value === null ? 'Tidak ada' : format(value)
 
 const rows: { label: string; value: (metrics: Metrics) => string }[] = [
-  { label: 'Laba bersih', value: ({ netProfit }) => formatSignedRupiah(netProfit) },
-  { label: 'Return bersih', value: ({ netReturn }) => show(netReturn, formatSignedPercent) },
+  { label: 'Hasil bersih', value: ({ netProfit }) => formatSignedRupiah(netProfit) },
+  { label: 'Dibanding modal', value: ({ netReturn }) => show(netReturn, formatSignedPercent) },
   {
-    label: 'Expectancy per trade',
+    label: 'Rata-rata per transaksi',
     value: ({ expectancy }) => show(expectancy, formatSignedRupiah),
   },
-  { label: 'Profit factor', value: ({ profitFactor }) => show(profitFactor, formatNumber) },
+  { label: 'Untung dibanding rugi', value: ({ profitFactor }) => show(profitFactor, formatNumber) },
   {
-    label: 'Drawdown terbesar',
+    label: 'Turun terdalam',
     value: ({ maxDrawdownRatio }) => show(maxDrawdownRatio, (ratio) => formatSignedPercent(-ratio)),
   },
-  { label: 'Win rate', value: ({ winRate }) => show(winRate, formatPercent) },
-  { label: 'Trade selesai', value: ({ trades }) => formatNumber(trades) },
+  { label: 'Persentase menang', value: ({ winRate }) => show(winRate, formatPercent) },
+  { label: 'Transaksi selesai', value: ({ trades }) => formatNumber(trades) },
 ]
 </script>
 
 <template>
   <section aria-labelledby="comparison-title">
-    <h2 id="comparison-title" class="text-lg font-bold">Perbandingan strategi</h2>
+    <h2 id="comparison-title" class="text-xl font-bold">Dibanding strategi lain</h2>
     <p class="mt-1 max-w-prose text-sm text-muted">
-      Memakai data awal saja, di tanggal yang sama untuk semua:
-      {{ formatDate(comparison.period.from) }} sampai {{ formatDate(comparison.period.to) }}.
-      Angkanya bisa berbeda dari hasil di atas kalau hasil di atas mulai lebih awal. Angka BSJP
-      hanya perkiraan kasar (proxy).
+      Semuanya diuji di tanggal yang sama, {{ formatDate(comparison.period.from) }} sampai
+      {{ formatDate(comparison.period.to) }}, memakai data uji coba saja. Kalau hasil di atas
+      dimulai lebih awal, angkanya bisa beda. Angka BSJP cuma perkiraan kasar.
     </p>
     <div
       class="mt-2 overflow-x-auto"
@@ -60,7 +59,7 @@ const rows: { label: string; value: (metrics: Metrics) => string }[] = [
       <table class="w-full text-right text-sm sm:text-base">
         <thead class="text-sm text-muted">
           <tr class="border-b border-line align-bottom">
-            <th scope="col" class="py-2 text-left font-normal">Ukuran, setelah biaya</th>
+            <th scope="col" class="py-2 text-left font-normal">Setelah biaya</th>
             <th
               v-for="{ name } in columns"
               :key="name"

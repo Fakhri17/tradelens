@@ -41,7 +41,7 @@ const isSaving = ref(false)
 function describeFee(price: number | string, percent: number) {
   const value = Number(price) * Number(draft.value.lots) * SHARES_PER_LOT
   const estimate = value > 0 ? `, sekitar ${formatRupiah(Math.round((value * percent) / 100))}` : ''
-  return `Lihat bukti transaksi broker. Di Pengaturan ${formatNumber(percent)}%${estimate}.`
+  return `Lihat di bukti transaksi brokermu. Tarif di Pengaturan ${formatNumber(percent)}%${estimate}.`
 }
 const buyFeeHint = computed(() =>
   describeFee(draft.value.entryPrice, settings.general.buyFeePercent),
@@ -84,13 +84,13 @@ onMounted(() => heading.value?.focus())
 <template>
   <form
     ref="form"
-    class="max-w-3xl border-y border-line py-6"
+    class="max-w-3xl panel"
     novalidate
     aria-labelledby="journal-form-title"
     @submit.prevent="submit"
   >
-    <h2 id="journal-form-title" ref="heading" tabindex="-1" class="text-lg font-bold">
-      {{ entry ? `Ubah catatan ${entry.code}` : 'Catat trade baru' }}
+    <h2 id="journal-form-title" ref="heading" tabindex="-1" class="text-xl font-bold">
+      {{ entry ? `Ubah catatan ${entry.code}` : 'Catat transaksi baru' }}
     </h2>
 
     <fieldset class="mt-4">
@@ -110,11 +110,7 @@ onMounted(() => heading.value?.focus())
         />
         <div>
           <label for="journal.strategy" class="block font-semibold">Strategi</label>
-          <select
-            id="journal.strategy"
-            v-model="draft.strategy"
-            class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
-          >
+          <select id="journal.strategy" v-model="draft.strategy" class="mt-1 field">
             <option v-for="({ name }, key) in strategyLabels" :key="key" :value="key">
               {{ name }}
             </option>
@@ -137,21 +133,21 @@ onMounted(() => heading.value?.focus())
         <FormField
           id="journal.buyFee"
           v-model="draft.buyFee"
-          label="Fee beli, dalam rupiah"
+          label="Biaya beli, dalam rupiah"
           :hint="buyFeeHint"
           :error="errors.buyFee"
         />
         <FormField
           id="journal.stop"
           v-model="draft.stop"
-          label="Stop rencana"
+          label="Batas rugi"
           hint="Boleh kosong."
           :error="errors.stop"
         />
         <FormField
           id="journal.target"
           v-model="draft.target"
-          label="Target rencana"
+          label="Target jual"
           hint="Boleh kosong."
           :error="errors.target"
         />
@@ -159,7 +155,7 @@ onMounted(() => heading.value?.focus())
     </fieldset>
 
     <fieldset class="mt-6">
-      <legend class="font-semibold">Status</legend>
+      <legend class="font-semibold">Sekarang gimana?</legend>
       <div class="flex flex-wrap gap-x-6">
         <label class="flex min-h-11 items-center gap-2">
           <input v-model="isSold" type="radio" :value="false" class="size-5 accent-accent" />
@@ -187,7 +183,7 @@ onMounted(() => heading.value?.focus())
         <FormField
           id="journal.exit.fee"
           v-model="sale.fee"
-          label="Fee jual, dalam rupiah"
+          label="Biaya jual, dalam rupiah"
           :hint="sellFeeHint"
           :error="errors['exit.fee']"
         />
@@ -212,29 +208,17 @@ onMounted(() => heading.value?.focus())
           rows="3"
           maxlength="2000"
           aria-describedby="journal.notes.hint"
-          class="mt-1 w-full rounded border border-muted bg-surface px-3 py-2"
+          class="mt-1 field h-auto py-2"
         ></textarea>
         <p id="journal.notes.hint" class="text-sm text-muted">
-          Boleh kosong. Misalnya pelajaran dari trade ini.
+          Boleh kosong. Misalnya pelajaran yang kamu dapat.
         </p>
       </div>
     </div>
 
     <div class="mt-6 flex flex-wrap items-center gap-3">
-      <button
-        type="submit"
-        :disabled="isSaving"
-        class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
-      >
-        Simpan catatan
-      </button>
-      <button
-        type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-        @click="emit('cancel')"
-      >
-        Batal
-      </button>
+      <button type="submit" :disabled="isSaving" class="btn-primary">Simpan catatan</button>
+      <button type="button" class="btn-outline" @click="emit('cancel')">Batal</button>
       <p role="alert" class="basis-full font-semibold text-down">{{ saveError }}</p>
     </div>
   </form>

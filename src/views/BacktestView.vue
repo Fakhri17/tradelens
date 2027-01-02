@@ -89,7 +89,7 @@ async function testOutOfSample() {
     await store.testOutOfSample()
   } catch {
     saveError.value =
-      'Hasil uji tidak bisa disimpan di browser ini, jadi riwayatnya hilang setelah halaman ditutup.'
+      'Hasilnya tidak bisa disimpan di browser ini, jadi riwayatnya hilang setelah halaman ditutup.'
   }
   shownPeriod.value = 'outOfSample'
 }
@@ -100,43 +100,42 @@ function describeSettings(used: StrategyName, settings: Settings) {
   const { volumeMultiplier, volumePeriod } = settings[used]
   const rules: Record<StrategyName, string[]> = {
     swing: [
-      `EMA ${swing.emaFast} dan ${swing.emaSlow}`,
-      `RSI ${swing.rsiPeriod} melewati ${format(swing.rsiLevel)}`,
-      `stop ${format(swing.stopAtrMultiplier)} kali ATR ${swing.atrPeriod}`,
-      `target ${format(swing.riskReward)} kali jarak stop`,
-      `maksimal ${swing.maxHoldingDays} hari`,
+      `Rata-rata ${swing.emaFast} dan ${swing.emaSlow} hari`,
+      `RSI ${swing.rsiPeriod} naik melewati ${format(swing.rsiLevel)}`,
+      `batas rugi ${format(swing.stopAtrMultiplier)} kali gerak harian (ATR ${swing.atrPeriod})`,
+      `target ${format(swing.riskReward)} kali jarak batas rugi`,
+      `ditahan maksimal ${swing.maxHoldingDays} hari`,
     ],
     bpjs: [
-      `EMA ${bpjs.emaPeriod}`,
+      `Rata-rata ${bpjs.emaPeriod} hari`,
       `posisi penutupan minimal ${format(bpjs.minRangePositionPercent)}%`,
-      `batal kalau gap di atas ${format(bpjs.maxGapPercent)}%`,
-      `stop ${format(bpjs.stopPercent)}%`,
+      `batal kalau dibuka naik lebih dari ${format(bpjs.maxGapPercent)}%`,
+      `batas rugi ${format(bpjs.stopPercent)}%`,
       `target ${format(bpjs.targetPercent)}%`,
     ],
     bsjp: [
-      `EMA ${bsjp.emaPeriod}`,
+      `Rata-rata ${bsjp.emaPeriod} hari`,
       `posisi harga minimal ${format(bsjp.minRangePositionPercent)}%`,
-      bsjp.rejectUpperLimit ? 'ditolak kalau menyentuh ARA' : 'tanpa filter ARA',
+      bsjp.rejectUpperLimit ? 'dilewati kalau mentok ARA' : 'tetap dibeli walaupun mentok ARA',
     ],
   }
   return [
     ...rules[used],
     `volume di atas ${format(volumeMultiplier)} kali rata-rata ${volumePeriod} hari`,
-    `nilai transaksi minimal Rp ${format(general.minAverageValueBillion)} miliar`,
-    general.rejectBearishMarket ? 'ditolak saat IHSG Bearish' : 'tanpa filter IHSG',
-    `fee ${format(general.buyFeePercent)}% dan ${format(general.sellFeePercent)}%`,
-    `slippage ${general.slippageTicks} fraksi`,
+    `transaksi harian minimal Rp ${format(general.minAverageValueBillion)} miliar`,
+    general.rejectBearishMarket ? 'berhenti saat IHSG turun' : 'tetap jalan saat IHSG turun',
+    `biaya broker ${format(general.buyFeePercent)}% dan ${format(general.sellFeePercent)}%`,
+    `selisih harga ${general.slippageTicks} fraksi`,
     `Rp ${format(backtest.capitalPerStockMillion)} juta per saham`,
   ].join(', ')
 }
 
 function describeWarnings({ metrics }: PeriodResult, { backtest }: Settings) {
   const texts: Record<Warning, string> = {
-    noTrades: 'Tidak ada trade selesai, jadi belum bisa disimpulkan apa pun.',
-    fewTrades: `Hanya ${metrics.trades} trade. Di bawah 30 trade, hasilnya mudah berubah karena kebetulan.`,
-    unprofitable:
-      'Rugi setelah biaya: laba bersih dan expectancy negatif, profit factor di bawah 1.',
-    deepDrawdown: `Drawdown melewati batas ${formatNumber(backtest.maxDrawdownPercent)}%.`,
+    noTrades: 'Tidak ada transaksi yang selesai, jadi belum bisa disimpulkan apa-apa.',
+    fewTrades: `Baru ${metrics.trades} transaksi. Di bawah 30, hasilnya masih bisa karena kebetulan.`,
+    unprofitable: 'Setelah biaya, cara ini rugi.',
+    deepDrawdown: `Modalnya sempat turun lebih dari batasmu, ${formatNumber(backtest.maxDrawdownPercent)}%.`,
   }
   return getWarnings(metrics, backtest.maxDrawdownPercent).map((warning) => texts[warning])
 }
@@ -148,15 +147,15 @@ onBeforeUnmount(store.cancel)
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Backtest</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Uji strategi</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Menguji aturan strategi pada harga masa lalu, setelah fee dan slippage. Hasil masa lalu tidak
-    menjamin hasil berikutnya.
+    Kalau strateginya diikuti terus selama sekitar 2 tahun terakhir, hasilnya untung atau rugi?
+    Biaya broker sudah dihitung. Hasil dulu tidak menjamin hasil nanti.
   </p>
 
-  <form class="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4" @submit.prevent="start">
-    <StrategyPicker v-model="strategy" class="basis-full" />
-    <fieldset class="flex flex-wrap gap-x-6">
+  <form class="mt-5 panel" @submit.prevent="start">
+    <StrategyPicker v-model="strategy" />
+    <fieldset class="mt-4 flex flex-wrap gap-x-6">
       <legend class="text-sm text-muted">Saham yang diuji</legend>
       <label class="flex min-h-11 items-center gap-2">
         <input v-model="scopeType" type="radio" value="lq45" class="size-5 accent-accent" />
@@ -164,11 +163,11 @@ onBeforeUnmount(store.cancel)
       </label>
       <label class="flex min-h-11 items-center gap-2">
         <input v-model="scopeType" type="radio" value="stock" class="size-5 accent-accent" />
-        Satu saham
+        Satu saham saja
       </label>
     </fieldset>
-    <div v-if="scopeType === 'stock'">
-      <label for="backtest-code" class="block text-sm text-muted">Kode yang diuji, 4 huruf</label>
+    <div v-if="scopeType === 'stock'" class="mt-2">
+      <label for="backtest-code" class="block text-sm text-muted">Kode saham, 4 huruf</label>
       <input
         id="backtest-code"
         v-model="code"
@@ -180,83 +179,64 @@ onBeforeUnmount(store.cancel)
         autocomplete="off"
         autocapitalize="characters"
         spellcheck="false"
-        class="mt-1 h-11 w-32 rounded border border-muted bg-surface px-3 uppercase"
+        class="mt-1 field max-w-40 uppercase"
       />
     </div>
-    <button
-      type="submit"
-      :disabled="progress !== null"
-      class="h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline disabled:bg-line disabled:text-muted"
-    >
-      Jalankan backtest
-    </button>
+    <button type="submit" :disabled="progress !== null" class="mt-4 btn-primary">Mulai uji</button>
   </form>
 
   <p role="status" class="sr-only">
-    {{ progress ? 'Mengambil harga saham.' : run ? 'Backtest selesai.' : '' }}
+    {{ progress ? 'Mengambil harga saham.' : run ? 'Pengujian selesai.' : '' }}
   </p>
 
-  <div v-if="progress" class="mt-8">
+  <div v-if="progress" class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
     <label for="load-progress">
-      Mengambil harga, {{ progress.done }} dari {{ progress.total }} saham selesai.
+      Mengambil harga {{ progress.done }} dari {{ progress.total }} saham
     </label>
-    <div class="mt-2 flex flex-wrap items-center gap-4">
-      <progress
-        id="load-progress"
-        :value="progress.done"
-        :max="progress.total"
-        class="h-3 w-64 max-w-full accent-accent"
-      ></progress>
-      <button
-        type="button"
-        class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-        @click="store.cancel"
-      >
-        Batalkan
-      </button>
-    </div>
+    <progress
+      id="load-progress"
+      :value="progress.done"
+      :max="progress.total"
+      class="h-2 w-48 accent-accent"
+    ></progress>
+    <button type="button" class="min-h-11 link" @click="store.cancel">Batalkan</button>
   </div>
 
-  <div v-else-if="error" role="alert" class="mt-8">
-    <p class="font-semibold text-down">Backtest tidak bisa dijalankan. {{ error }}</p>
+  <div v-else-if="error" role="alert" class="mt-6">
+    <p class="font-semibold text-down">Pengujian tidak bisa dijalankan. {{ error }}</p>
   </div>
 
   <template v-else-if="run && shownResult">
-    <section class="mt-10" aria-labelledby="result-title">
-      <h2 id="result-title" class="text-lg font-bold">
-        Hasil {{ strategyLabels[run.strategy].name }}, {{ run.scope
+    <section class="mt-8" aria-labelledby="result-title">
+      <h2 id="result-title" class="text-xl font-bold">
+        Hasil {{ strategyLabels[run.strategy].name }} di {{ run.scope
         }}<template v-if="run.datasets.length > 1">, {{ run.datasets.length }} saham</template>
       </h2>
-      <p class="mt-1 max-w-prose text-sm text-muted">
-        {{ describeSettings(run.strategy, run.settings) }}.
-      </p>
       <p v-if="run.strategy === 'bsjp'" class="mt-2 max-w-prose">
-        <strong>Perkiraan kasar (proxy), bukan uji intraday.</strong> Sinyal dan harga beli di sini
-        sama-sama memakai harga tutup. Kenyataannya Anda membeli sebelum bursa tutup, saat harga dan
-        volume akhir belum diketahui, jadi sebagian sinyal dan harga belinya akan berbeda.
+        <strong>Ini cuma perkiraan kasar.</strong> Di sini sinyal dan harga belinya sama-sama
+        memakai harga tutup. Kenyataannya kamu beli sebelum bursa tutup, saat harga dan volume
+        akhirnya belum ketahuan, jadi sebagian hasilnya bakal beda.
       </p>
       <p v-if="isOutdated" class="mt-2 font-semibold">
-        Pengaturan sudah berubah sejak backtest ini dijalankan. Jalankan lagi untuk memakai yang
-        baru.
+        Pengaturannya sudah berubah sejak pengujian ini. Uji lagi untuk memakai yang baru.
       </p>
       <p v-if="run.failures.length" role="alert" class="mt-2 font-semibold text-down">
-        {{ run.failures.length }} saham tidak ikut diuji karena datanya gagal diambil:
-        {{ run.failures.map((failure) => failure.code).join(', ') }}. Jalankan lagi untuk mencoba
-        ulang.
+        {{ run.failures.length }} saham tidak ikut diuji karena harganya gagal diambil:
+        {{ run.failures.map((failure) => failure.code).join(', ') }}. Uji lagi untuk mencoba ulang.
       </p>
       <p v-if="run.inSample.untestedCodes.length" class="mt-2">
-        Data tidak mencukupi di data awal untuk {{ run.inSample.untestedCodes.join(', ') }}. Uji
+        Riwayat {{ run.inSample.untestedCodes.join(', ') }} terlalu pendek untuk uji coba. Pengujian
         baru dimulai setelah {{ getMinimumCandles(run.strategy, run.settings) }} hari bursa.
       </p>
 
-      <div class="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2">
-        <section aria-labelledby="in-sample-title">
-          <h3 id="in-sample-title" class="font-bold">Data awal, 70% pertama</h3>
-          <p class="mt-1 text-4xl font-bold tracking-tight">
+      <div class="mt-4 grid gap-4 md:grid-cols-[3fr_2fr]">
+        <section class="hero" aria-labelledby="in-sample-title">
+          <h3 id="in-sample-title" class="font-bold">Uji coba, 70% data pertama</h3>
+          <p class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {{ formatSignedRupiah(run.inSample.metrics.netProfit) }}
           </p>
           <p class="mt-1">
-            Laba bersih dari {{ run.inSample.metrics.trades }} trade,
+            Hasil bersih dari {{ run.inSample.metrics.trades }} transaksi,
             {{
               formatPeriod(
                 run.inSample.firstTestedDate ?? run.inSample.period.from,
@@ -271,14 +251,14 @@ onBeforeUnmount(store.cancel)
           </ul>
         </section>
 
-        <section aria-labelledby="out-of-sample-title">
-          <h3 id="out-of-sample-title" class="font-bold">Data akhir, 30% terakhir</h3>
+        <section class="panel" aria-labelledby="out-of-sample-title">
+          <h3 id="out-of-sample-title" class="font-bold">Uji akhir, 30% data terakhir</h3>
           <template v-if="run.outOfSample">
-            <p class="mt-1 text-4xl font-bold tracking-tight">
+            <p class="mt-1 text-3xl font-extrabold tracking-tight">
               {{ formatSignedRupiah(run.outOfSample.metrics.netProfit) }}
             </p>
             <p class="mt-1">
-              Laba bersih dari {{ run.outOfSample.metrics.trades }} trade,
+              Hasil bersih dari {{ run.outOfSample.metrics.trades }} transaksi,
               {{ formatPeriod(run.outOfSample.period.from, run.outOfSample.period.to) }}.
             </p>
             <ul class="mt-2 list-disc pl-5">
@@ -289,36 +269,43 @@ onBeforeUnmount(store.cancel)
           </template>
           <template v-else>
             <p class="mt-1">
-              Belum diuji. Cari pengaturan yang cocok memakai data awal saja, lalu uji sekali di
-              {{ formatPeriod(run.periods.outOfSample.from, run.periods.outOfSample.to) }}.
+              Belum dijalankan. Cari pengaturan yang pas lewat uji coba dulu, baru jalankan ini
+              sekali saja untuk
+              {{ formatPeriod(run.periods.outOfSample.from, run.periods.outOfSample.to) }}. Kalau
+              diulang terus, hasil bagusnya bisa cuma kebetulan.
             </p>
-            <button
-              type="button"
-              class="mt-3 min-h-11 rounded border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-              @click="testOutOfSample"
-            >
-              Kunci pengaturan dan uji data akhir
+            <button type="button" class="mt-3 btn-outline" @click="testOutOfSample">
+              Kunci pengaturan, jalankan uji akhir
             </button>
           </template>
           <p v-if="earlierTests" class="mt-3">
-            <strong>Data akhir ini sudah pernah dilihat</strong> dengan pengaturan lain,
+            <strong>Uji akhir ini sudah pernah dijalankan</strong> dengan pengaturan lain,
             {{ earlierTests }} kali. Makin sering diulang, makin besar kemungkinan hasil bagusnya
-            hanya kebetulan.
+            cuma kebetulan.
           </p>
           <p role="status" class="mt-2">{{ saveError }}</p>
         </section>
       </div>
 
-      <BacktestMetrics class="mt-8" :in-sample="run.inSample" :out-of-sample="run.outOfSample" />
+      <details class="mt-4">
+        <summary class="py-2.5 font-semibold text-accent hover:underline">
+          Aturan yang dipakai di pengujian ini
+        </summary>
+        <p class="max-w-prose pb-2 text-muted">
+          {{ describeSettings(run.strategy, run.settings) }}.
+        </p>
+      </details>
+
+      <BacktestMetrics class="mt-4" :in-sample="run.inSample" :out-of-sample="run.outOfSample" />
     </section>
 
     <section class="mt-10" aria-labelledby="detail-title">
-      <h2 id="detail-title" class="text-lg font-bold">Rincian</h2>
+      <h2 id="detail-title" class="text-xl font-bold">Perjalanan modalnya</h2>
       <fieldset v-if="run.outOfSample" class="mt-1 flex flex-wrap gap-x-6">
         <legend class="sr-only">Periode yang ditampilkan</legend>
         <label class="flex min-h-11 items-center gap-2">
           <input v-model="shownPeriod" type="radio" value="inSample" class="size-5 accent-accent" />
-          Data awal
+          Uji coba
         </label>
         <label class="flex min-h-11 items-center gap-2">
           <input
@@ -327,41 +314,41 @@ onBeforeUnmount(store.cancel)
             value="outOfSample"
             class="size-5 accent-accent"
           />
-          Data akhir
+          Uji akhir
         </label>
       </fieldset>
-      <BacktestDetail class="mt-4" :strategy="run.strategy" :result="shownResult" />
+      <BacktestDetail class="mt-3" :strategy="run.strategy" :result="shownResult" />
     </section>
 
     <StrategyComparison v-if="run.comparison" class="mt-10" :comparison="run.comparison" />
 
-    <section class="mt-10 max-w-prose" aria-labelledby="method-title">
-      <h2 id="method-title" class="text-lg font-bold">Cara hitung dan batasannya</h2>
+    <details class="mt-8 max-w-prose">
+      <summary class="py-2.5 font-bold hover:text-accent">Cara menghitung dan batasannya</summary>
       <ul class="mt-2 list-disc space-y-2 pl-5">
         <li v-if="run.strategy === 'swing'">
-          Beli di harga buka hari bursa setelah sinyal. Stop aktif sejak hari beli, target sejak
-          hari kedua. Kalau keduanya kena di hari yang sama, dianggap kena stop lebih dulu.
+          Dibeli di harga buka sehari setelah sinyal. Batas rugi berlaku sejak hari beli, target
+          sejak hari kedua. Kalau dua-duanya kena di hari yang sama, dianggap kena batas rugi dulu.
         </li>
         <li v-else-if="run.strategy === 'bsjp'">
-          Beli di harga tutup hari sinyal, lalu jual di harga buka hari bursa berikutnya. Tidak ada
-          stop dan target. Uang hasil jual pagi dianggap bisa dipakai membeli lagi sore itu.
+          Dibeli di harga tutup hari sinyal, lalu dijual di harga buka hari bursa berikutnya. Tidak
+          ada batas rugi dan target. Uang hasil jual pagi dianggap bisa dipakai beli lagi sorenya.
         </li>
         <li v-else>
-          Beli di harga buka hari bursa setelah sinyal, lalu jual di hari yang sama: di stop, di
-          target, atau saat penutupan. Data harian tidak menunjukkan urutan harga dalam sehari.
-          Kalau stop dan target sama-sama kena, dianggap kena stop lebih dulu.
+          Dibeli di harga buka sehari setelah sinyal, lalu dijual di hari yang sama: di batas rugi,
+          di target, atau saat penutupan. Data harian tidak menunjukkan mana yang kena duluan, jadi
+          kalau dua-duanya kena, dianggap kena batas rugi dulu.
         </li>
         <li v-if="run.strategy !== 'bsjp'">
           Uang hasil jual dianggap langsung bisa dipakai lagi di hari bursa berikutnya.
         </li>
         <li>
-          Kalau harga terkunci di batas bawah (ARB) atau saham tidak diperdagangkan, posisi baru
-          dijual di hari berikutnya yang memungkinkan.
+          Kalau harganya mentok di batas bawah (ARB) atau sahamnya tidak diperdagangkan, baru dijual
+          di hari berikutnya yang memungkinkan.
         </li>
         <li>
-          Setiap saham punya modal sendiri dan paling banyak satu posisi. Order dibatasi
-          {{ formatPercent(MAX_SHARE_OF_DAILY_VALUE) }} dari nilai transaksi harian. Ini statistik
-          gabungan, bukan simulasi portofolio.
+          Setiap saham punya modal sendiri dan cuma dibeli satu kali dalam satu waktu. Besarnya
+          dibatasi {{ formatPercent(MAX_SHARE_OF_DAILY_VALUE) }} dari transaksi hariannya. Ini
+          gabungan hasil per saham, bukan simulasi satu akun.
         </li>
         <li v-if="run.scope === LQ45_SCOPE">
           Daftar LQ45 yang dipakai baru berlaku {{ formatDate(lq45.effectiveFrom) }}. Saham yang
@@ -369,41 +356,36 @@ onBeforeUnmount(store.cancel)
           kenyataan.
         </li>
         <li v-if="hasSplit">
-          Ada saham yang pernah split. Fraksi harga dan lot sebelum tanggal split dihitung dari
-          harga yang sudah disesuaikan, jadi hanya perkiraan.
+          Ada saham yang pernah dipecah (split). Angka sebelum tanggal itu dihitung dari harga yang
+          sudah disesuaikan, jadi cuma perkiraan.
         </li>
         <li v-if="!isVerified">
-          Fraksi harga, batas ARA dan ARB, serta hari libur bursa BELUM DIVERIFIKASI ke idx.co.id.
+          Fraksi harga, batas ARA dan ARB, serta hari libur bursa belum diverifikasi ke idx.co.id.
         </li>
       </ul>
-    </section>
+    </details>
   </template>
 
-  <p v-else class="mt-8 max-w-prose">
-    Belum ada hasil. Pilih saham, lalu jalankan backtest. Pengujian memakai harga harian sekitar 2
-    tahun terakhir dan
-    <RouterLink
-      :to="{ name: 'settings' }"
-      class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-      >pengaturan Anda</RouterLink
-    >.
+  <p v-else class="mt-6 max-w-prose">
+    Belum ada hasil. Pilih strateginya, lalu tekan Mulai uji. Aturannya mengikuti
+    <RouterLink :to="{ name: 'settings' }" class="link">pengaturanmu</RouterLink>.
   </p>
 
   <section v-if="records.length" class="mt-10" aria-labelledby="record-title">
-    <h2 id="record-title" class="text-lg font-bold">Riwayat uji data akhir</h2>
+    <h2 id="record-title" class="text-xl font-bold">Riwayat uji akhir</h2>
     <div
       class="mt-2 overflow-x-auto"
       tabindex="0"
       role="region"
-      aria-label="Tabel riwayat uji data akhir"
+      aria-label="Tabel riwayat uji akhir"
     >
       <table class="w-full min-w-3xl text-right align-baseline">
         <thead class="text-sm text-muted">
           <tr class="border-b border-line">
-            <th scope="col" class="py-2 text-left font-normal">Diuji</th>
-            <th scope="col" class="py-2 text-left font-normal">Pengaturan</th>
-            <th scope="col" class="py-2 pl-4 font-normal">Data awal</th>
-            <th scope="col" class="py-2 pl-4 font-normal">Data akhir</th>
+            <th scope="col" class="py-2 text-left font-normal">Dijalankan</th>
+            <th scope="col" class="py-2 text-left font-normal">Aturan</th>
+            <th scope="col" class="py-2 pl-4 font-normal">Uji coba</th>
+            <th scope="col" class="py-2 pl-4 font-normal">Uji akhir</th>
           </tr>
         </thead>
         <tbody>
@@ -426,7 +408,7 @@ onBeforeUnmount(store.cancel)
               class="py-2 pl-4 align-top whitespace-nowrap"
             >
               <span class="font-semibold">{{ formatSignedRupiah(metrics.netProfit) }}</span>
-              <span class="block text-sm text-muted">{{ metrics.trades }} trade</span>
+              <span class="block text-sm text-muted">{{ metrics.trades }} transaksi</span>
             </td>
           </tr>
         </tbody>

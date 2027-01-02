@@ -1,9 +1,16 @@
+import { allStocks } from '../../src/config/stocks'
 import { marketCodeSchema } from '../../src/schemas/market'
-import { fetchMarketData, MarketDataError } from '../../src/services/providers/yahoo'
+import { fetchMarketData, fetchQuotes, MarketDataError } from '../../src/services/providers/yahoo'
+
+const LIST_PATH = '/api/daftar-saham'
 
 const errors = {
   INVALID_CODE: { status: 400, message: 'Kode saham harus 4 huruf, contohnya BBCA.' },
   NOT_FOUND: { status: 404, message: 'Data saham ini tidak ditemukan. Periksa lagi kodenya.' },
+  NOT_TRADED: {
+    status: 404,
+    message: 'Saham ini sudah lebih dari 2 tahun tidak diperdagangkan, jadi belum ada grafiknya.',
+  },
   RATE_LIMITED: {
     status: 503,
     message: 'Sumber data sedang membatasi permintaan. Tunggu beberapa menit, lalu coba lagi.',
@@ -27,12 +34,9 @@ function respondError(code: keyof typeof errors) {
   return respond({ error: { code, message } }, status, 'no-store')
 }
 
-export default async function handler(request: Request): Promise<Response> {
-  const code = marketCodeSchema.safeParse(new URL(request.url).searchParams.get('kode'))
-  if (!code.success) return respondError('INVALID_CODE')
-
+async function respondWith(load: () => Promise<unknown>) {
   try {
-    return respond(await fetchMarketData(code.data), 200, 'public, max-age=300')
+    return respond(await load(), 200, 'public, max-age=300')
   } catch (error) {
     if (error instanceof MarketDataError) return respondError(error.code)
     console.error(error)
@@ -40,4 +44,19 @@ export default async function handler(request: Request): Promise<Response> {
   }
 }
 
-export const config = { path: '/api/saham', method: 'GET' }
+export default async function handler(request: Request): Promise<Response> {
+  const { pathname, searchParams } = new URL(request.url)
+  if (pathname === LIST_PATH) {
+    const response = await respondWith(() => fetchQuotes(allStocks.codes))
+    // One copy for all regions, because the list costs dozens of requests to the source.
+    if (response.ok) {
+      response.headers.set('Netlify-CDN-Cache-Control', 'public, durable, max-age=300')
+    }
+    return response
+  }
+
+  const code = marketCodeSchema.safeParse(searchParams.get('kode'))
+  return code.success ? respondWith(() => fetchMarketData(code.data)) : respondError('INVALID_CODE')
+}
+
+export const config = { path: ['/api/saham', LIST_PATH], method: 'GET' }

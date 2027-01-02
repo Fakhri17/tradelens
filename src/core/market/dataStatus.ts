@@ -20,13 +20,14 @@ export function getLastSettledDate(now: number): string {
   return settledAt !== undefined && now >= settledAt ? today : previousTradingDay(today)
 }
 
-export function isStale(data: MarketData, now: number): boolean {
+export function isDateStale(date: string, isProvisional: boolean, now: number): boolean {
   const lastSettledDate = getLastSettledDate(now)
-  const lastCandleDate = data.candles.at(-1)?.date ?? ''
-
-  const wasTakenBeforeClose = lastCandleDate === lastSettledDate && data.isLastCandleProvisional
-  return lastCandleDate < lastSettledDate || wasTakenBeforeClose
+  const wasTakenBeforeClose = date === lastSettledDate && isProvisional
+  return date < lastSettledDate || wasTakenBeforeClose
 }
+
+export const isStale = (data: MarketData, now: number) =>
+  isDateStale(data.candles.at(-1)?.date ?? '', data.isLastCandleProvisional, now)
 
 export function getDataStatus(data: MarketData, now: number, maxDelayMinutes: number): DataStatus {
   if (isStale(data, now)) return 'stale'

@@ -52,6 +52,23 @@ describe('scan', () => {
     expect(store.progress).toBeNull()
   })
 
+  it('shows each price as soon as it arrives', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (input) => {
+      if (codeOf(input) === 'GGGG') await held
+      return respond(input)
+    })
+    const store = useScreenerStore()
+    const pending = store.scan(CODES)
+    await vi.waitFor(() => expect([...store.stocks.keys()].sort()).toEqual(CODES.slice(0, -1)))
+    expect(store.progress).toEqual({ done: 6, total: 7 })
+    expect(store.hasScanned(CODES)).toBe(false)
+    release()
+    await pending
+    expect(store.hasScanned(CODES)).toBe(true)
+  })
+
   it('uses the cache again, unless asked to refresh', async () => {
     const store = useScreenerStore()
     await store.scan(CODES)
@@ -95,6 +112,32 @@ describe('scan', () => {
     await pending
     expect(store.stocks.size).toBe(0)
     expect(store.progress).toBeNull()
+  })
+})
+
+describe('loadQuotes', () => {
+  const quote = {
+    code: 'AAAA',
+    name: 'PT Contoh Tbk',
+    date: '2026-12-30',
+    isProvisional: false,
+    volume: 1000,
+    closes: [100, 105],
+  }
+
+  it('keeps the last list when a refresh fails', async () => {
+    const store = useScreenerStore()
+    fetchMock.mockResolvedValue(Response.json([quote]))
+    await store.loadQuotes()
+    expect(store.quotes.get('AAAA')).toEqual(quote)
+    expect(store.quotesError).toBeNull()
+
+    fetchMock.mockRejectedValue(new Error('offline'))
+    await store.loadQuotes({ refresh: true })
+    expect(fetchMock.mock.lastCall?.[1]?.cache).toBe('reload')
+    expect(store.quotes.size).toBe(1)
+    expect(store.quotesError).toBeTruthy()
+    expect(store.areQuotesLoading).toBe(false)
   })
 })
 

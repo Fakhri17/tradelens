@@ -22,7 +22,7 @@ const id = useId()
       <p
         :id="`${id}-${name}`"
         popover
-        class="term-tip max-w-72 rounded border border-muted bg-surface p-3 text-base text-ink"
+        class="term-tip max-w-72 rounded-lg border border-muted bg-surface p-3 text-base text-ink"
       >
         {{ terms[name].meaning }}
       </p>

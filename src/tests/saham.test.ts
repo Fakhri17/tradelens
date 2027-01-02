@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import handler from '../../netlify/functions/saham'
-import { marketDataSchema } from '@/schemas/market'
-import { chartPayload, validRow } from './yahooFixture'
+import { allStocks } from '@/config/stocks'
+import { marketDataSchema, quoteListSchema } from '@/schemas/market'
+import { chartPayload, sparkPayload, sparkStock, validRow } from './yahooFixture'
 
 const fetchMock = vi.fn<typeof fetch>()
 const call = (query: string) => handler(new Request(`http://localhost/api/saham${query}`))
@@ -45,4 +46,25 @@ it('returns the IHSG index under its BEI code', async () => {
   const response = await call('?kode=COMPOSITE')
   expect(marketDataSchema.parse(await response.json()).code).toBe('COMPOSITE')
   expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/chart/%5EJKSE?')
+})
+
+it('returns every listed stock in one answer', async () => {
+  fetchMock.mockImplementation(async (input) => {
+    const symbols = new URL(String(input)).searchParams.get('symbols')!.split(',')
+    return Response.json(
+      sparkPayload(...symbols.map((symbol) => sparkStock(symbol, [[validRow[0], 105]]))),
+    )
+  })
+  const response = await handler(new Request('http://localhost/api/daftar-saham'))
+  expect(response.headers.get('Netlify-CDN-Cache-Control')).toContain('max-age=300')
+  const quotes = quoteListSchema.parse(await response.json())
+  expect(quotes.map(({ code }) => code).sort()).toEqual(allStocks.codes)
+})
+
+it('does not cache a failed list', async () => {
+  fetchMock.mockResolvedValue(new Response('', { status: 404 }))
+  const response = await handler(new Request('http://localhost/api/daftar-saham'))
+  expect(response.status).toBe(404)
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('Netlify-CDN-Cache-Control')).toBeNull()
 })

@@ -47,16 +47,16 @@ const errors = computed<Record<string, string>>(() =>
 
 const limitTexts: Record<LotLimit, { some: string; none: string }> = {
   risk: {
-    some: 'Dibatasi oleh risiko per trade.',
-    none: 'Rugi dari 1 lot saja sudah melebihi batas risiko Anda.',
+    some: 'Lebih dari ini, ruginya bisa melewati batas yang kamu mau.',
+    none: 'Rugi dari 1 lot saja sudah melewati batas yang kamu mau.',
   },
   cash: {
-    some: 'Dibatasi oleh cash yang tersedia.',
-    none: 'Cash tidak cukup untuk 1 lot.',
+    some: 'Ini sebanyak yang bisa dibeli dengan uangmu sekarang.',
+    none: 'Uangnya belum cukup untuk 1 lot.',
   },
   allocation: {
-    some: 'Dibatasi oleh alokasi maksimum per saham.',
-    none: 'Harga 1 lot saja sudah melebihi alokasi maksimum per saham.',
+    some: 'Lebih dari ini, terlalu banyak modalmu di satu saham.',
+    none: 'Harga 1 lot saja sudah melewati batas modal untuk satu saham.',
   },
 }
 
@@ -64,84 +64,122 @@ const results = computed(() => {
   if (!plan.value?.lots) return []
   const { usedCapital, lossPrice, loss, profit, riskReward, breakEven } = plan.value
   return [
-    { label: 'Modal terpakai', hint: 'Termasuk fee beli.', value: formatRupiah(usedCapital) },
+    { label: 'Uang yang dipakai', hint: 'Termasuk biaya beli.', value: formatRupiah(usedCapital) },
     {
-      label: isOvernight.value ? 'Estimasi rugi kalau dibuka turun' : 'Estimasi rugi di stop',
-      hint: `Kalau terjual di sekitar ${formatRupiah(lossPrice)}, setelah fee dan slippage.`,
+      label: isOvernight.value ? 'Kira-kira rugi kalau dibuka turun' : 'Kira-kira rugi kalau salah',
+      hint: `Kalau terjual di sekitar ${formatRupiah(lossPrice)}, sudah termasuk biaya.`,
       value: formatSignedRupiah(-loss),
     },
     ...(profit === null || riskReward === null
       ? []
       : [
           {
-            label: 'Potensi untung di target',
-            hint: 'Setelah fee dan slippage.',
+            label: 'Kira-kira untung di target jual',
+            hint: 'Sudah dipotong biaya.',
             value: formatSignedRupiah(profit),
           },
           {
-            label: 'Risk/reward',
-            hint: 'Potensi untung dibagi estimasi rugi.',
-            value: formatNumber(riskReward),
+            label: 'Untung dibanding rugi',
+            hint: 'Di atas 1 berarti untungnya lebih besar dari ruginya (risk/reward).',
+            value: `${formatNumber(riskReward)} kali`,
           },
         ]),
     {
-      label: 'Harga impas',
-      hint: 'Harga jual terendah yang menutup fee dan slippage.',
+      label: 'Harga balik modal',
+      hint: 'Harga jual terendah yang sudah menutup semua biaya.',
       value: formatRupiah(breakEven),
     },
   ]
 })
 
-const assumptions = [
-  { key: 'capitalMillion', label: 'Modal, dalam juta rupiah' },
-  { key: 'cashMillion', label: 'Cash tersedia, dalam juta rupiah' },
-  { key: 'riskPercent', label: 'Risiko per trade, dalam persen modal' },
-  { key: 'maxAllocationPercent', label: 'Alokasi maksimum per saham, dalam persen modal' },
-  { key: 'buyFeePercent', label: 'Fee beli, dalam persen' },
-  { key: 'sellFeePercent', label: 'Fee jual, dalam persen' },
-  { key: 'slippageTicks', label: 'Slippage, dalam fraksi harga' },
+const capitalFields = [
+  {
+    key: 'capitalMillion',
+    label: 'Modal trading, dalam juta rupiah',
+    hint: '10 berarti Rp 10 juta.',
+  },
+  {
+    key: 'cashMillion',
+    label: 'Uang yang siap dipakai, dalam juta rupiah',
+    hint: 'Yang belum dibelikan saham.',
+  },
+  {
+    key: 'riskPercent',
+    label: 'Rugi maksimal, dalam persen modal',
+    hint: '1 berarti paling banyak rugi Rp 1 dari tiap Rp 100 modal.',
+  },
 ]
+const costFields = [
+  { key: 'maxAllocationPercent', label: 'Batas modal untuk satu saham, dalam persen' },
+  { key: 'buyFeePercent', label: 'Biaya beli, dalam persen' },
+  { key: 'sellFeePercent', label: 'Biaya jual, dalam persen' },
+  { key: 'slippageTicks', label: 'Selisih harga saat order terisi, dalam fraksi' },
+]
+const hasCostError = computed(() => costFields.some(({ key }) => errors.value[key]))
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Kalkulator lot</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Hitung lot</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Menghitung berapa lot yang boleh dibeli supaya rugi di satu trade tidak melebihi batas risiko
-    Anda.
+    Cari tahu berapa lot yang pas dibeli, supaya kalau salah pun ruginya masih sesuai batasmu.
   </p>
 
-  <StrategyPicker v-model="strategy" class="mt-6" />
+  <StrategyPicker v-model="strategy" class="mt-5" />
 
-  <div class="mt-6 grid gap-x-12 gap-y-10 md:grid-cols-2">
-    <form novalidate @submit.prevent>
+  <div class="mt-6 grid items-start gap-x-6 gap-y-4 md:grid-cols-[3fr_2fr] md:grid-rows-[auto_1fr]">
+    <section class="hero md:col-start-2" aria-labelledby="lot-title">
+      <h2 id="lot-title" class="font-bold">Beli paling banyak</h2>
+      <div role="status">
+        <template v-if="plan">
+          <p class="mt-1 text-5xl font-extrabold tracking-tight">
+            {{ formatNumber(plan.lots) }} lot
+          </p>
+          <p v-if="plan.lots" class="mt-2">
+            {{ formatNumber(plan.shares) }} lembar. {{ limitTexts[plan.limitedBy].some }}
+          </p>
+          <p v-else class="mt-2">{{ limitTexts[plan.limitedBy].none }}</p>
+        </template>
+        <p v-else class="mt-2">
+          {{
+            Object.keys(errors).length
+              ? 'Perbaiki dulu isian yang ditandai, nanti jumlah lotnya muncul di sini.'
+              : `Isi harga beli${isOvernight ? '' : ' dan batas rugi'} dulu, nanti jumlah lotnya muncul di sini.`
+          }}
+        </p>
+      </div>
+    </section>
+
+    <form class="panel md:col-start-1 md:row-span-2 md:row-start-1" novalidate @submit.prevent>
       <fieldset>
-        <legend class="text-lg font-bold">Rencana trade</legend>
+        <legend class="text-xl font-bold">Rencana belimu</legend>
         <div class="mt-3 grid gap-4 sm:grid-cols-2">
           <FormField
             id="lot.entry"
             v-model="draft.entry!"
             label="Harga beli"
+            hint="Harga per lembar."
             :error="errors.entry"
           />
           <FormField
             v-if="isOvernight"
             id="lot.gapScenarioPercent"
             v-model="draft.gapScenarioPercent!"
-            label="Skenario dibuka turun, dalam persen"
+            label="Kalau besok dibuka turun, dalam persen"
+            hint="Perkiraan terburukmu, karena BSJP tidak punya batas rugi."
             :error="errors.gapScenarioPercent"
           />
           <template v-else>
             <FormField
               id="lot.stop"
               v-model="draft.stop!"
-              label="Stop"
-              hint="Harga jual kalau rugi."
+              label="Batas rugi"
+              hint="Dijual di harga ini kalau turun (stop loss)."
               :error="errors.stop"
             />
             <FormField
               id="lot.target"
               v-model="draft.target!"
-              label="Target"
+              label="Target jual"
               hint="Boleh kosong."
               :error="errors.target"
             />
@@ -150,52 +188,48 @@ const assumptions = [
       </fieldset>
 
       <fieldset class="mt-8">
-        <legend class="text-lg font-bold">Modal dan biaya</legend>
+        <legend class="text-xl font-bold">Modalmu</legend>
         <p class="mt-1 text-sm text-muted">
-          Nilai awalnya dari
-          <RouterLink
-            :to="{ name: 'settings' }"
-            class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-            >Pengaturan</RouterLink
-          >. Perubahan di sini hanya berlaku untuk hitungan ini.
+          Angka awalnya dari
+          <RouterLink :to="{ name: 'settings' }" class="link">Pengaturan</RouterLink>. Kalau diubah
+          di sini, yang di Pengaturan tetap sama.
         </p>
-        <div class="mt-3 grid items-end gap-4 sm:grid-cols-2">
+        <div class="mt-3 grid gap-4 sm:grid-cols-2">
           <FormField
-            v-for="{ key, label } in assumptions"
+            v-for="{ key, label, hint } in capitalFields"
             :id="`lot.${key}`"
             :key="key"
             v-model="draft[key]!"
             :label="label"
+            :hint="hint"
             :error="errors[key]"
           />
         </div>
+        <details class="mt-4">
+          <summary class="py-2.5 font-semibold text-accent hover:underline">
+            Biaya dan batas lainnya
+            <span v-if="hasCostError" class="text-down">(ada yang perlu diperbaiki)</span>
+          </summary>
+          <div class="mt-2 grid items-end gap-4 sm:grid-cols-2">
+            <FormField
+              v-for="{ key, label } in costFields"
+              :id="`lot.${key}`"
+              :key="key"
+              v-model="draft[key]!"
+              :label="label"
+              :error="errors[key]"
+            />
+          </div>
+        </details>
       </fieldset>
     </form>
 
-    <section aria-labelledby="lot-title">
-      <h2 id="lot-title" class="text-lg font-bold">Hasil</h2>
-      <div role="status">
-        <template v-if="plan">
-          <p class="mt-1 text-5xl font-bold tracking-tight">{{ formatNumber(plan.lots) }} lot</p>
-          <p v-if="plan.lots" class="mt-2">
-            {{ formatNumber(plan.shares) }} lembar. {{ limitTexts[plan.limitedBy].some }}
-          </p>
-          <p v-else class="mt-2 max-w-prose">{{ limitTexts[plan.limitedBy].none }}</p>
-        </template>
-        <p v-else class="mt-1 max-w-prose">
-          {{
-            Object.keys(errors).length
-              ? 'Perbaiki isian yang ditandai untuk melihat jumlah lot.'
-              : `Isi harga beli${isOvernight ? '' : ' dan stop'} untuk melihat jumlah lot.`
-          }}
-        </p>
-      </div>
-
-      <dl v-if="results.length" class="mt-4 border-t border-line">
+    <div>
+      <dl v-if="results.length">
         <div
           v-for="row in results"
           :key="row.label"
-          class="flex items-baseline justify-between gap-4 border-b border-line py-2"
+          class="flex items-baseline justify-between gap-4 border-b border-line py-3"
         >
           <dt>
             {{ row.label }}
@@ -206,19 +240,18 @@ const assumptions = [
       </dl>
 
       <p v-if="results.length" class="mt-4 max-w-prose">
-        <strong>Rugi sebenarnya bisa lebih besar dari estimasi.</strong>
+        <strong>Rugi aslinya bisa lebih besar dari perkiraan ini.</strong>
         <template v-if="isOvernight">
-          BSJP tidak punya stop, jadi angkanya hanya skenario. Saham bisa dibuka turun lebih dalam
-          dari itu.
+          BSJP tidak punya batas rugi, dan besoknya saham bisa dibuka turun lebih dalam lagi.
         </template>
         <template v-else>
-          Harga bisa melompati stop saat bursa buka, atau terkunci di batas bawah (ARB) sehingga
-          saham tidak bisa dijual.
+          Harga bisa langsung dibuka di bawah batas rugimu, atau mentok di batas bawah (ARB) sampai
+          tidak bisa dijual.
         </template>
       </p>
       <p v-if="!tickSizes.verified" class="mt-3 max-w-prose text-sm text-muted">
-        Harga dibulatkan ke fraksi bursa, yang BELUM DIVERIFIKASI ke idx.co.id.
+        Harga dibulatkan ke fraksi bursa, yang belum diverifikasi ke idx.co.id.
       </p>
-    </section>
+    </div>
   </div>
 </template>

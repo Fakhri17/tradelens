@@ -75,63 +75,47 @@ store.load()
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Jurnal</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Jurnal</h1>
   <p class="mt-2 max-w-prose text-muted">
-    Catatan trade yang benar-benar Anda lakukan, dihitung dari angka yang Anda isi. Jurnal hanya
-    disimpan di browser ini, jadi
-    <RouterLink
-      :to="{ name: 'settings', hash: '#cadangan' }"
-      class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
+    Catat saham yang benar-benar kamu beli, nanti untung ruginya dihitungkan. Catatan ini cuma ada
+    di browser ini, jadi
+    <RouterLink :to="{ name: 'settings', hash: '#cadangan' }" class="link"
       >unduh cadangannya</RouterLink
     >
-    secara berkala.
+    sesekali.
   </p>
 
   <JournalForm
     v-if="edited"
     :key="edited === 'new' ? 'new' : edited.id"
-    class="mt-6"
+    class="mt-5"
     :entry="edited === 'new' ? null : edited"
     :settings="settings"
     @saved="finishEditing"
     @cancel="edited = null"
   />
-  <button
-    v-else
-    type="button"
-    class="mt-6 h-11 rounded bg-accent px-4 font-semibold text-on-accent hover:bg-accent-strong active:underline"
-    @click="startEditing('new')"
-  >
-    Catat trade
+  <button v-else type="button" class="mt-5 btn-primary" @click="startEditing('new')">
+    Catat transaksi
   </button>
   <p role="status" class="mt-3 font-semibold">{{ message }}</p>
 
   <p v-if="error" role="alert" class="mt-4 max-w-prose font-semibold text-down">{{ error }}</p>
   <p v-else-if="!entries" role="status" class="mt-4 text-muted">Membuka jurnal.</p>
   <p v-else-if="!entries.length" class="mt-4 max-w-prose">
-    Jurnal masih kosong. Catat trade pertama Anda, termasuk yang masih dipegang.
+    Jurnalmu masih kosong. Mulai dari saham yang sedang kamu pegang sekarang.
   </p>
 
   <template v-else>
-    <JournalStats class="mt-6" :entries="entries" />
+    <JournalStats class="mt-4" :entries="entries" />
 
     <section class="mt-10" aria-labelledby="journal-list-title">
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h2 id="journal-list-title" class="text-lg font-bold">Daftar trade</h2>
-        <button
-          v-if="shownEntries.length"
-          type="button"
-          class="h-11 rounded border border-accent px-4 font-semibold text-accent hover:bg-accent hover:text-on-accent active:bg-accent-strong"
-          @click="downloadCsv"
-        >
-          Unduh {{ shownEntries.length }} catatan sebagai CSV
+        <h2 id="journal-list-title" class="text-xl font-bold">Semua transaksi</h2>
+        <button v-if="shownEntries.length" type="button" class="btn-outline" @click="downloadCsv">
+          Unduh {{ shownEntries.length }} catatan untuk Excel (CSV)
         </button>
       </div>
-      <form
-        class="mt-3 grid gap-4 border-y border-line py-4 sm:grid-cols-3"
-        role="search"
-        @submit.prevent
-      >
+      <form class="mt-3 grid gap-3 sm:grid-cols-3" role="search" @submit.prevent>
         <div>
           <label for="journal-search" class="block text-sm text-muted">Cari kode</label>
           <input
@@ -140,16 +124,12 @@ store.load()
             type="search"
             autocomplete="off"
             spellcheck="false"
-            class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
+            class="mt-1 field"
           />
         </div>
         <div>
           <label for="journal-strategy" class="block text-sm text-muted">Strategi</label>
-          <select
-            id="journal-strategy"
-            v-model="strategy"
-            class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
-          >
+          <select id="journal-strategy" v-model="strategy" class="mt-1 field">
             <option value="">Semua strategi</option>
             <option v-for="({ name }, key) in strategyLabels" :key="key" :value="key">
               {{ name }}
@@ -158,11 +138,7 @@ store.load()
         </div>
         <div>
           <label for="journal-status" class="block text-sm text-muted">Status</label>
-          <select
-            id="journal-status"
-            v-model="status"
-            class="mt-1 h-11 w-full rounded border border-muted bg-surface px-3"
-          >
+          <select id="journal-status" v-model="status" class="mt-1 field">
             <option value="">Semua status</option>
             <option value="open">Masih dipegang</option>
             <option value="closed">Sudah dijual</option>
@@ -170,7 +146,7 @@ store.load()
         </div>
       </form>
 
-      <ul v-if="shownEntries.length">
+      <ul v-if="shownEntries.length" class="mt-4 border-t border-line">
         <JournalItem
           v-for="entry in shownEntries.slice(0, shownCount)"
           :key="entry.id"
@@ -181,13 +157,7 @@ store.load()
       </ul>
       <div v-else class="mt-4">
         <p>Tidak ada catatan yang cocok dengan filter ini.</p>
-        <button
-          type="button"
-          class="h-11 font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-          @click="clearFilters"
-        >
-          Hapus filter
-        </button>
+        <button type="button" class="min-h-11 link" @click="clearFilters">Hapus filter</button>
       </div>
       <ShowMore v-model="shownCount" :total="shownEntries.length" />
     </section>

@@ -14,8 +14,8 @@ const colorOf = (profit: number) => (profit > 0 ? 'text-up' : profit < 0 ? 'text
       <thead class="text-sm text-muted">
         <tr class="border-b border-line">
           <th scope="col" class="py-2 text-left font-normal">Bulan jual</th>
-          <th scope="col" class="py-2 font-normal">Trade</th>
-          <th scope="col" class="py-2 font-normal">Laba bersih</th>
+          <th scope="col" class="py-2 font-normal">Transaksi</th>
+          <th scope="col" class="py-2 font-normal">Hasil bersih</th>
         </tr>
       </thead>
       <tbody>

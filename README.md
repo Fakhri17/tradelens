@@ -40,13 +40,18 @@ Setelah deploy, periksa:
 
 - `/api/saham?kode=BBCA` menampilkan JSON berisi `"source":"Yahoo Finance"`, bukan halaman web.
 - `/screener` tetap terbuka setelah di-refresh.
-- Dashboard selesai memeriksa semua saham LQ45.
+- `/api/daftar-saham` menampilkan JSON berisi ratusan saham.
+- Halaman awal (Daftar saham) menampilkan harga, termasuk untuk saham di luar LQ45.
 
 Kalau API membalas `RATE_LIMITED` atau `UPSTREAM_ERROR` di Netlify tapi normal di komputer, kemungkinan Yahoo membatasi server Netlify. Aplikasi akan menampilkan pesan gagal, bukan data palsu.
 
 ## Sumber data
 
 Harga harian 2 tahun terakhir berasal dari Yahoo Finance, lewat function di `netlify/functions/saham.ts`. Sumber ini **tidak resmi**, bisa terlambat, dan bisa berubah tanpa pemberitahuan. Untuk mengganti sumber, ubah `src/services/providers/yahoo.ts` dengan bentuk hasil yang sama (`marketDataSchema`).
+
+Halaman awal memakai `/api/daftar-saham`: harga penutupan setahun terakhir untuk semua saham di daftar, diambil 20 saham per permintaan. Volume rata-rata dan sinyal beli butuh data harian lengkap per saham, jadi hanya dihitung untuk LQ45 dan favorit.
+
+Kode dan bidang usaha saham berasal dari [Daftar perusahaan yang tercatat di Bursa Efek Indonesia](https://id.wikipedia.org/wiki/Daftar_perusahaan_yang_tercatat_di_Bursa_Efek_Indonesia) di Wikipedia (CC BY-SA 4.0), ditambah IPO baru dari berita. Sumber lengkapnya tercatat di `src/config/stocks.ts`.
 
 Respons yang berhasil disimpan 5 menit. Error tidak disimpan.
 
@@ -57,6 +62,7 @@ Daftar saham dan aturan bursa ditulis di kode. Semuanya **BELUM DIVERIFIKASI** k
 | Data                       | File                     | Berlaku sampai                  |
 | -------------------------- | ------------------------ | ------------------------------- |
 | Daftar saham LQ45          | `src/config/stocks.ts`   | 29 Januari 2027                 |
+| Daftar semua saham         | `src/config/stocks.ts`   | Tambah kode setiap ada IPO      |
 | Batas ARA dan ARB          | `src/config/exchange.ts` | 30 Juni 2027                    |
 | Hari libur bursa           | `src/config/exchange.ts` | 31 Desember 2027                |
 | Sektor saham               | `src/config/stocks.ts`   | Cek setiap daftar LQ45 berganti |
@@ -66,7 +72,7 @@ Lewat dari tanggal itu, aplikasi tetap memakai data lama. Tahun tanpa daftar lib
 
 ## Penyimpanan
 
-Tidak ada akun dan tidak ada database di server. Jurnal, watchlist, pengaturan, dan riwayat uji tersimpan di browser yang dipakai. Artinya:
+Tidak ada akun dan tidak ada database di server. Jurnal, favorit, pengaturan, dan riwayat uji tersimpan di browser yang dipakai. Artinya:
 
 - Data tidak berpindah antar perangkat, antar browser, atau antar alamat web. Data di `localhost` juga tidak ikut ke alamat Netlify.
 - Data hilang kalau data browser dihapus.
@@ -96,5 +102,7 @@ Data dibagi menjadi 70% awal untuk mencoba pengaturan dan 30% akhir untuk uji ak
 | `src/repositories/`                            | Penyimpanan di browser                                                                          |
 | `src/stores/`, `src/views/`, `src/components/` | State dan tampilan                                                                              |
 | `netlify/functions/`                           | API harga                                                                                       |
+
+Hurufnya Plus Jakarta Sans, disimpan di `public/fonts/` beserta lisensinya (SIL Open Font License).
 
 Spesifikasi lengkap ada di [project-context.md](project-context.md).

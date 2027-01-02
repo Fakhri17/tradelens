@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { autoRejectionRules, holidayCalendars, tickSizes } from '@/config/exchange'
-import { getSector, lq45, sectorList } from '@/config/stocks'
+import { allStocks, getSector, lq45, sectorList } from '@/config/stocks'
 import {
   getMarketSession,
   isTradingDay,
@@ -96,4 +96,10 @@ it('gives every LQ45 stock one sector', () => {
   expect(lq45.codes.filter((code) => !getSector(code))).toEqual([])
   const listed = Object.values(sectorList.sectors).flatMap((codes) => codes.split(' '))
   expect(new Set(listed).size).toBe(listed.length)
+})
+
+it('lists every LQ45 stock among all stocks, each code once', () => {
+  expect(new Set(allStocks.codes).size).toBe(allStocks.codes.length)
+  expect(allStocks.codes.every((code) => stockCodeSchema.safeParse(code).success)).toBe(true)
+  expect(lq45.codes.filter((code) => !allStocks.codes.includes(code))).toEqual([])
 })

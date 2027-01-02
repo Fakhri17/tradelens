@@ -27,15 +27,15 @@ const status = computed(() => {
   if (!lastCandle) return null
   const date = formatDate(lastCandle.date)
   return {
-    closing: { label: 'Data penutupan', detail: date },
-    provisional: { label: 'Data sementara', detail: `${date}, harga masih bisa berubah` },
+    closing: { label: 'Harga penutupan', detail: date },
+    provisional: { label: 'Harga sementara', detail: `${date}, masih bisa berubah` },
     delayed: {
-      label: 'Data tertunda',
-      detail: `harga terakhir dari ${formatDateTime(data.marketTime)}`,
+      label: 'Harga terlambat',
+      detail: `yang terakhir masuk dari ${formatDateTime(data.marketTime)}`,
     },
     stale: {
-      label: 'Data basi',
-      detail: `terakhir ${date}, belum memuat penutupan hari bursa terbaru`,
+      label: 'Harga lama',
+      detail: `terakhir ${date}, penutupan terbaru belum masuk`,
     },
   }[getDataStatus(data, now, maxDelayMinutes)]
 })
@@ -47,9 +47,9 @@ const status = computed(() => {
       <span class="font-semibold" :class="changeColor">
         {{ formatSignedNumber(change.amount) }} ({{ formatSignedPercent(change.ratio) }})
       </span>
-      dari penutupan sebelumnya
+      dari hari bursa sebelumnya
     </p>
-    <p v-if="status" class="mt-1 text-muted">
+    <p v-if="status" class="mt-1 text-sm text-muted">
       <strong class="text-ink">{{ status.label }}</strong> {{ status.detail }}
     </p>
   </div>

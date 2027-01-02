@@ -1,33 +1,23 @@
 <script setup lang="ts">
-import { shallowRef, watch } from 'vue'
-import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 
-import StockScreener from '@/components/StockScreener.vue'
-import { useWatchlistStore } from '@/stores/watchlist'
+import StockList from '@/components/StockList.vue'
+import { useStockCodes } from '@/composables/useStockCodes'
 
-const { codes } = storeToRefs(useWatchlistStore())
-
-// Removed stocks stay visible until the page is left, so a mistake can be undone.
-const shownCodes = shallowRef<string[] | null>(null)
-watch(codes, (value) => (shownCodes.value ??= value), { immediate: true })
+const { favorites } = useStockCodes()
 </script>
 
 <template>
-  <h1 class="text-2xl font-bold">Watchlist</h1>
-  <p class="mt-2 max-w-prose text-muted">
-    Saham yang Anda simpan sendiri, diperiksa dengan aturan yang sama seperti Screener. Daftarnya
-    disimpan di browser ini saja.
+  <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Favorit</h1>
+  <p class="mt-2 mb-5 max-w-prose text-muted">
+    Saham yang kamu simpan. Daftarnya cuma ada di browser ini.
   </p>
-  <StockScreener v-if="shownCodes?.length" class="mt-6" :codes="shownCodes" page="watchlist" />
-  <p v-else-if="shownCodes" class="mt-6 max-w-prose">
-    Watchlist masih kosong. Tambahkan saham dari
-    <RouterLink
-      :to="{ name: 'screener' }"
-      class="font-semibold text-accent underline hover:text-accent-strong active:no-underline"
-      >Screener</RouterLink
-    >
-    atau dari halaman saham.
-  </p>
-  <p v-else role="status" class="mt-6 text-muted">Membuka watchlist.</p>
+  <StockList v-if="favorites?.length" :scanned-codes="favorites" page="favorites" />
+  <div v-else-if="favorites" class="panel max-w-prose">
+    <p>
+      Belum ada saham favorit. Tekan tanda pembatas buku di samping nama saham untuk menyimpannya.
+    </p>
+    <RouterLink :to="{ name: 'dashboard' }" class="mt-4 btn-primary">Pilih dari daftar</RouterLink>
+  </div>
+  <p v-else role="status" class="text-muted">Membuka favorit.</p>
 </template>

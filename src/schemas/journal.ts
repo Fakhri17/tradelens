@@ -4,7 +4,7 @@ import { stockCodeSchema } from './market'
 import { strategyNameSchema } from './strategy'
 
 const priceMessage = 'Isi harga lebih dari 0.'
-const feeMessage = 'Isi fee dalam rupiah, atau 0 kalau tidak ada.'
+const feeMessage = 'Isi biaya dalam rupiah, atau 0 kalau tidak ada.'
 const lotMessage = 'Isi jumlah lot, angka bulat mulai dari 1.'
 
 const price = z.number(priceMessage).positive(priceMessage)
